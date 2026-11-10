@@ -1,14 +1,12 @@
 meta:
-    pageid: 7e3206511eefeff2
-    navtitle: 'create your first page'
+    hide: false
+    navtitle: ''
+    noindex: false
+    modified: '2026-02-27'
+    pageid: 0410c4681a5efa27
+    owner: apitest
+    author: 'api test'
+    created: '2026-11-06'
+    time: 20-03-07
     title: 'Create Your First Page'
     description: "To create a new page in Typemill, follow these steps: \nUse the interactive navigation located on the left side of the screen. \nEnter a page title for your new"
-    owner: trendschau
-    author: Sebastian
-    allowedrole: member
-    alloweduser: test
-    modified: '2026-02-27'
-    created: '2026-02-15'
-    time: 14-09-37
-    hide: false
-    noindex: false

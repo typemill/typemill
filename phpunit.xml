@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PHPUnit configuration for Typemill.
+
+  This is a *skeletal* configuration file. Tests live in `tests/unit/` and the
+  final PHPUnit version, autoloader, and any environment setup will be done
+  in the follow-up task `todo-php-unit-setup.md`.
+
+  Today, running `composer test:unit` requires PHPUnit to be installed via
+  Composer and reachable on the path. Once that task lands:
+    - Require `phpunit/phpunit` (and any plugins) in `require-dev`.
+    - Replace the placeholder `bootstrap` with the production classloader when
+      one is provided.
+    - Add coverage / caching directives here as needed.
+
+  Until then the intended CLI invocation looks like:
+    phpunit -c phpunit.xml
+-->
+<phpunit
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/10.5/phpunit.xsd"
+    bootstrap="system/vendor/autoload.php"
+    colors="true"
+    cacheDirectory=".phpunit.cache"
+    executionOrder="depends,defects"
+    failOnRisky="true"
+    failOnWarning="true"
+    displayDetailsOnTestsThatTriggerWarnings="true"
+    displayDetailsOnTestsThatTriggerNotices="true"
+    displayDetailsOnTestsThatTriggerErrors="true"
+>
+    <testsuites>
+        <testsuite name="unit">
+            <directory>tests/unit</directory>
+        </testsuite>
+    </testsuites>
+
+    <source>
+        <include>
+            <directory>system/typemill</directory>
+        </include>
+    </source>
+</phpunit>

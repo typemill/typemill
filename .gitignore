@@ -22,3 +22,11 @@ settings/secrets.yaml
 settings/license.yaml
 settings/users
 system/vendor
+
+# Playwright artifacts (regenerated on every test run)
+playwright-report/
+test-results/
+blob-report/
+
+# Cached browser-auth state managed by tests/fixtures/auth.js
+tests/fixtures/.auth/

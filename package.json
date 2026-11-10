@@ -4,8 +4,13 @@
     "description": "TYPEMILL is a lightweight flat file cms for micro-publishers. You can use it for documentations, manuals, special interest websites, and any other information-driven web-project. You can also enhance Typemill with plugins and generate professional e-books in pdf-format with it. The website http://typemill.net runs with Typemill.",
     "main": "index.js",
     "scripts": {
-        "e2e": "cypress open --project .",
-        "install-and-e2e": "npm i && composer update && cypress open --project ."
+        "test": "playwright test",
+        "test:api": "playwright test --project=api",
+        "test:e2e": "playwright test --project=chromium",
+        "test:e2e:ui": "playwright test --project=chromium --ui",
+        "test:plugins": "playwright test --project=plugins",
+        "test:plugin:mcp": "playwright test --project=plugins plugins/mcp",
+        "test:list": "playwright test --list"
     },
     "repository": {
         "type": "git",
@@ -18,7 +23,7 @@
     },
     "homepage": "https://github.com/typemill/typemill#readme",
     "devDependencies": {
-        "fs-extra": "^10.0.1",
+        "@playwright/test": "^1.65.0",
         "tailwindcss": "^4.3.0"
     },
     "dependencies": {

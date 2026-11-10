@@ -1,0 +1,5 @@
+PHPUnit unit tests live here.
+
+This folder is intentionally empty; the test runner is scaffolded by a
+separate task (`todo-php-unit-setup.md`). The root `phpunit.xml` points at
+this directory.
