@@ -327,7 +327,23 @@ class ControllerApiAuthorMeta extends Controller
 				($this->hasChanged($params['data'], $metadata['meta'], 'allowedrole'))
 			)
 			{
-				$navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
+				# folder meta changes affect both the per-folder cache
+				# (which holds the folder's subtree) AND the base extended
+				# (which lists the folder as a top-level entry). clear both
+				# so the next request rebuilds consistently.
+				if($item->elementType == 'folder')
+				{
+					$navigation->clearNavigation([
+						$naviFileName,
+						$naviFileName . '-extended',
+						'draft-navi',
+						'draft-navi-extended',
+					]);
+				}
+				else
+				{
+					$navigation->clearNavigation([$naviFileName, $naviFileName . '-extended']);
+				}
 				$updateDraftNavi = true;
 			}
 		}

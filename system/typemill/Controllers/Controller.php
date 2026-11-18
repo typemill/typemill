@@ -46,7 +46,7 @@ abstract class Controller
 		{
 			return false;
 		}
-		if(!isset($input[$field]) && !isset($input[$field]))
+		if(!isset($input[$field]) && !isset($stored[$field]))
 		{
 			return false;
 		}
@@ -323,6 +323,42 @@ abstract class Controller
 			}
 
 			return ['allowed' => false, 'reason' => 'unpublished'];
+		}
+
+		# if restricted pages are hidden from the live navigation, a page inside a
+		# restricted folder must also be blocked here: check the item and all
+		# ancestor folders for their own restriction flags (no inheritance, each
+		# restriction along the path must be satisfied).
+		if(
+			isset($this->settings['pageaccess']) && $this->settings['pageaccess']
+			&& isset($this->settings['hiderestrictedpageslive']) && $this->settings['hiderestrictedpageslive']
+			&& isset($item->keyPathArray)
+		)
+		{
+			$navigation 		= new Navigation();
+			$navigation->setProject($this->settings, $item->urlRelWoF ?? '/', false);
+
+			$draftNavigation 	= $navigation->getFullDraftNavigation($this->c->get('urlinfo'), $this->settings['langattr']);
+
+			if($draftNavigation)
+			{
+				# the breadcrumb contains all ancestors and the item itself
+				$breadcrumb 	= $navigation->getBreadcrumb($draftNavigation, $item->keyPathArray);
+				$contextItems 	= $breadcrumb ? $breadcrumb : [$item];
+
+				foreach($contextItems as $contextItem)
+				{
+					$contextMeta = ['meta' => [
+						'allowedrole' 	=> $contextItem->allowedrole ?? null,
+						'alloweduser' 	=> $contextItem->alloweduser ?? null,
+					]];
+
+					if(!$this->contentIsAllowed($username, $userrole, $contextMeta))
+					{
+						return ['allowed' => false, 'reason' => 'restricted'];
+					}
+				}
+			}
 		}
 
 		if($this->contentIsAllowed($username, $userrole, $pagemeta))

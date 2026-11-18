@@ -238,6 +238,12 @@ class Meta
 	{
 		$filename 	= $item->pathWithoutType . '.yaml';
 
+		# never write a nameless yaml (can happen when an item has an empty pathWithoutType)
+		if($filename === '.yaml')
+		{
+			return true;
+		}
+
 		if($this->storage->updateYaml('contentFolder', '', $filename, $meta))
 		{
 			return true;

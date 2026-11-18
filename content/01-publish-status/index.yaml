@@ -1,13 +1,14 @@
 meta:
+    pageid: 2bd4e19fc61f07f7
     navtitle: 'page status'
     title: 'Publish Status'
     description: 'In Typemill you can save drafts, publish pages, unpublish pages, and delete pages with a sticky publish panel at the bottom of each page. For published pages,'
     owner: typemill
     author: ''
-    modified: '2025-03-16'
+    allowedrole: editor
+    modified: '2026-11-17'
     created: '2024-03-19'
     time: 18-40-10
     hide: false
     noindex: false
     contains: pages
-    pageid: 2bd4e19fc61f07f7

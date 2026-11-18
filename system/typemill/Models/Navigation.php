@@ -869,11 +869,11 @@ class Navigation extends Folder
 			{
 				$extended[$item->urlRelWoF]['noindex'] 	= $meta['meta']['noindex'];
 			}
-			if(isset($meta['meta']['allowedrole']) && $meta['meta']['allowedrole'] )
+			if(isset($meta['meta']['allowedrole']) && $meta['meta']['allowedrole'])
 			{
 				$extended[$item->urlRelWoF]['allowedrole'] 	= $meta['meta']['allowedrole'];
 			}
-			if(isset($meta['meta']['alloweduser']) && $meta['meta']['alloweduser'] )
+			if(isset($meta['meta']['alloweduser']) && $meta['meta']['alloweduser'])
 			{
 				$extended[$item->urlRelWoF]['alloweduser'] 	= $meta['meta']['alloweduser'];
 			}

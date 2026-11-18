@@ -129,6 +129,33 @@ class ControllerWebFrontend extends Controller
 			}
 		}
 
+		# CHECK IF PAGE OR ANY ANCESTOR FOLDER IS RESTRICTED
+		# only when restricted pages are hidden from the live navigation: in that
+		# mode restricted content must look non-existent, so direct visits get a 404.
+		if(
+			isset($this->settings['pageaccess']) 
+			&& $this->settings['pageaccess']
+			&& isset($this->settings['hiderestrictedpageslive'])
+			&& $this->settings['hiderestrictedpageslive']
+		)
+		{
+			# the breadcrumb contains all ancestors and the item itself
+			$contextItems = $breadcrumb ? $breadcrumb : [$item];
+
+			foreach($contextItems as $contextItem)
+			{
+				$contextMeta = [
+					'allowedrole' 	=> $contextItem->allowedrole ?? null,
+					'alloweduser' 	=> $contextItem->alloweduser ?? null,
+				];
+
+				if($this->checkRestrictions($contextMeta, $username, $userrole))
+				{
+				    return $this->c->get('view')->render($response->withStatus(404), '404.twig', $pagedata);
+				}
+			}
+		}
+
 		$liveNavigation = $navigation->generateLiveNavigationFromDraft($draftNavigation);
 
 		# CHECK FOLDER RESTRICTIONS FOR USER
