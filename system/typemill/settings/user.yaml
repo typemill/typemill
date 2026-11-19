@@ -35,6 +35,7 @@ newpassword:
   type: 'password'
   autocomplete: 'new-password'
   generator: true
+  basicauth: true
 darkmode: 
   name: darkmode
   label: 'Darkmode'

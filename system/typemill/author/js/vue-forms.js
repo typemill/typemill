@@ -474,12 +474,59 @@ app.component('component-color', {
 })
 
 app.component('component-password', {
-	props: ['id', 'description', 'maxlength', 'readonly', 'required', 'disabled', 'placeholder', 'label', 'name', 'type', 'autocomplete', 'generator', 'css', 'value', 'errors'],
+	props: ['id', 'description', 'maxlength', 'readonly', 'required', 'disabled', 'placeholder', 'label', 'name', 'type', 'autocomplete', 'generator', 'basicauth', 'css', 'value', 'errors'],
 	data() {
 		return {
-	    	fieldType: "password"
+	    	fieldType: "password",
+	    	basicAuthString: '',
+	    	basicAuthError: '',
+	    	basicAuthCopied: false,
+	    	formUsername: '',
+	    	formApiaccess: null
 		};
-	},	
+	},
+	computed: {
+		apiAccessActive: function()
+		{
+			/* checkbox state in the same form wins (new user form, or admin toggling it) */
+			if(this.formApiaccess !== null)
+			{
+				return !!this.formApiaccess;
+			}
+
+			return !!(typeof data !== 'undefined' && data.userdata && data.userdata.apiaccess);
+		}
+	},
+	mounted: function()
+	{
+		/* the new user form has no stored userdata, so track the username
+		   and apiaccess from the sibling fields via the form event bus */
+		if(this.basicauth)
+		{
+			const self = this;
+
+			this.formInputListener = function(formdata)
+			{
+				if(formdata.name === 'username')
+				{
+					self.formUsername = formdata.value;
+				}
+				if(formdata.name === 'apiaccess')
+				{
+					self.formApiaccess = formdata.value;
+				}
+			};
+
+			eventBus.$on('forminput', this.formInputListener);
+		}
+	},
+	beforeUnmount: function()
+	{
+		if(this.formInputListener)
+		{
+			eventBus.$off('forminput', this.formInputListener);
+		}
+	},
 	template: `<div :class="css ? css : ''" class="w-full mt-5 mb-5">
 				<label :for="name" class="block mb-1 font-medium">{{ $filters.translate(label) }}</label>
 				<div class="relative">
@@ -520,15 +567,94 @@ app.component('component-password', {
 				  		<p v-if="errors[name]" class="text-xs text-red-500">{{ errors[name] }}</p>
 					  	<p v-else class="text-xs" v-html="$filters.translate(description)"></p>
 					</div>
-					<div v-if="generator" class="w-1/3 text-right">
-						<button @click.prevent="generatePassword()" class="text-teal-600">generate a password</button>
+					<div v-if="generator || basicauth" class="w-1/3 text-right">
+						<button v-if="basicauth" @click.prevent="showBasicAuth()" class="text-teal-600 mr-3">show basic auth</button>
+						<button v-if="generator" @click.prevent="generatePassword()" class="text-teal-600">generate a password</button>
 					</div>
+				</div>
+				<div v-if="basicAuthError" class="mt-2">
+					<p class="text-xs text-red-500">{{ $filters.translate(basicAuthError) }}</p>
+				</div>
+				<div v-if="basicAuthString" class="mt-2">
+					<div class="flex items-center">
+						<input type="text" readonly :value="basicAuthString" @click="$event.target.select()" aria-label="basic authentication header" class="h-12 w-full border border-stone-300 bg-stone-200 px-2 py-1 text-stone-900" />
+						<button @click.prevent="copyBasicAuth()" class="h-12 ml-2 shrink-0 border border-stone-300 px-3 py-2 text-teal-600 hover:border-teal-600 transition duration-100">{{ basicAuthCopied ? $filters.translate('copied') : $filters.translate('copy') }}</button>
+					</div>
+					<p class="mt-1 text-xs">
+						{{ $filters.translate('Copy your basic auth header string') }}
+						<span v-if="!apiAccessActive">{{ $filters.translate('API access is not activated for this user (admin setting in the user profile).') }}</span>
+					</p>
 				</div>
 			  </div>`,
 	methods: {
 		update: function(newvalue, name)
 		{
+			/* reset the basic auth string so it never survives a password edit */
+			this.basicAuthString 	= '';
+			this.basicAuthError 	= '';
+			this.basicAuthCopied 	= false;
+
 			eventBus.$emit('forminput', {'name': name, 'value': newvalue});
+		},
+		showBasicAuth: function()
+		{
+			this.basicAuthString 	= '';
+			this.basicAuthError 	= '';
+			this.basicAuthCopied 	= false;
+
+			if(!this.value)
+			{
+				this.basicAuthError = 'Fill or generate a new password first.';
+
+				return;
+			}
+
+			/* edit forms carry the username in the global userdata (readonly field),
+			   the new user form tracks it from the username input via the event bus */
+			const username 	= (typeof data !== 'undefined' && data.userdata && data.userdata.username)
+								? data.userdata.username
+								: this.formUsername;
+
+			if(!username)
+			{
+				this.basicAuthError = 'Fill the username first.';
+
+				return;
+			}
+
+			const bytes 	= new TextEncoder().encode(username + ':' + this.value);
+			let binary 		= '';
+
+			bytes.forEach(function(byte)
+			{
+				binary += String.fromCharCode(byte);
+			});
+
+			this.basicAuthString = 'Basic ' + btoa(binary);
+		},
+		copyBasicAuth: function()
+		{
+			const self = this;
+
+			if(navigator.clipboard && navigator.clipboard.writeText)
+			{
+				navigator.clipboard.writeText(this.basicAuthString).then(function()
+				{
+					self.basicAuthCopied = true;
+				});
+
+				return;
+			}
+
+			/* fallback for non-secure contexts (clipboard api requires https or localhost) */
+			const textarea = document.createElement('textarea');
+			textarea.value = this.basicAuthString;
+			document.body.appendChild(textarea);
+			textarea.select();
+			document.execCommand('copy');
+			document.body.removeChild(textarea);
+
+			this.basicAuthCopied = true;
 		},
 		toggleFieldType: function()
 		{

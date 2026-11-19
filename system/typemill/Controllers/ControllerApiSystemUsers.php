@@ -283,6 +283,7 @@ class ControllerApiSystemUsers extends Controller
 		# Rewrite some fields of the standard form for new user form
 		$userform['password']['label'] = 'Password';
 		$userform['password']['generator'] = true;
+		$userform['password']['basicauth'] = true;
 		unset($userform['newpassword']);
 		$userform['username']['label'] = 'Username';
 		unset($userform['username']['readonly']);

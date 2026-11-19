@@ -49,6 +49,7 @@ ALWAYS_SHOW: 'Always show'
 AND_YOU_CANNOT: ' and you cannot '
 AND_YOU_MIGHT_FIND_THE_FOLLOWING_TIPS_HELPFUL: ' and you might find the following tips helpful:'
 API_ACCESS: 'API access'
+API_ACCESS_IS_NOT_ACTIVATED_FOR_THIS_USER_ADMIN_SETTING_IN_THE_USER_PROFILE: 'API access is not activated for this user (admin setting in the user profile).'
 ARTICLE_DATE: 'Article date'
 AUDIO: Audio
 AUTHOR: Author
@@ -100,8 +101,11 @@ CONFIGURE: Configure
 CONFIRM: Confirm
 CONTENT_BREAK: 'Content break'
 CONVERT_TO_WEBP: 'Convert to webp'
+COPIED: Copied
+COPY: Copy
 COPYRIGHT: Copyright
 COPY_THE_CONTENT_OF_THE_REFERENCED_INTERNAL_PAGE: 'Copy the content of the referenced internal page.'
+COPY_YOUR_BASIC_AUTH_HEADER_STRING: 'Copy your Basic Auth header string, e.g. for connecting Claude via MCP. Requires API access. Treat this string like a password and never share it.'
 COULD_NOT_CREATE_FOLDER: 'Could not create folder'
 COULD_NOT_CREATE_IMAGE_FROM_STRING_FILE_CORRUPTED_UNSUPPORTED_EXTENSION_OR_GD_LIBRARY_NOT_CONFIGURED_FOR_EXTENSION: 'Could not create image from string: file corrupted, unsupported extension, or GD library not configured for extension'
 COULD_NOT_DECODE_IMAGE_OR_FILE_PROBABLY_NOT_A_BASE64_ENCODING: 'Could not decode image or file, probably not a base64 encoding'
@@ -199,6 +203,8 @@ FILE_IS_MISSING: 'File is missing'
 FILE_NOT_FOUND: 'File not found'
 FILE_PATH_READ_ONLY: 'File path is read-only'
 FILE_SAVED_SUCCESSFULLY: 'File saved successfully'
+FILL_OR_GENERATE_A_NEW_PASSWORD_FIRST: 'Fill or generate a new password first.'
+FILL_THE_USERNAME_FIRST: 'Fill the username first.'
 FIRST_NAME: 'First name'
 FOLDER: 'Folder'
 FOLDER_ACCESS: 'Folder access'

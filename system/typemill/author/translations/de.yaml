@@ -49,6 +49,7 @@ ALWAYS_SHOW: 'Immer anzeigen'
 AND_YOU_CANNOT: ' und du kannst nicht '
 AND_YOU_MIGHT_FIND_THE_FOLLOWING_TIPS_HELPFUL: 'Und die folgenden Hinweise sind vielleicht hilfreich'
 API_ACCESS: API-Zugang
+API_ACCESS_IS_NOT_ACTIVATED_FOR_THIS_USER_ADMIN_SETTING_IN_THE_USER_PROFILE: 'Der API-Zugang ist für diesen Nutzer nicht aktiviert (Admin-Einstellung im Nutzerprofil).'
 ARTICLE_DATE: Artikel-Datum
 AUDIO: Audio
 AUTHOR: Autor
@@ -100,8 +101,11 @@ CONFIGURE: Konfigurieren
 CONFIRM: Bestätige
 CONTENT_BREAK: Inhalts-Trennung
 CONVERT_TO_WEBP: 'Zu WEBP konvertieren'
+COPIED: Kopiert
+COPY: Kopieren
 COPYRIGHT: Copyright
 COPY_THE_CONTENT_OF_THE_REFERENCED_INTERNAL_PAGE: 'Kopiere den Inhalt der referenzierten internen Seite'
+COPY_YOUR_BASIC_AUTH_HEADER_STRING: 'Kopiere den Basic Auth Header String, zum Beispiel für die MCP-Verbindung in Claude. Funktioniert nur mit aktiviertem API-Zugang. Behandle den String wie dein Passwort und teile ihn nicht!'
 COULD_NOT_CREATE_FOLDER: 'Ordner konnte nicht erstellt werden'
 COULD_NOT_CREATE_IMAGE_FROM_STRING_FILE_CORRUPTED_UNSUPPORTED_EXTENSION_OR_GD_LIBRARY_NOT_CONFIGURED_FOR_EXTENSION: 'Bild konnte nicht aus dem String erstellt werden, Datei beschädigt, nicht unterstützte Erweiterung oder GD-Bibliothek nicht für die Erweiterung konfiguriert'
 COULD_NOT_DECODE_IMAGE_OR_FILE_PROBABLY_NOT_A_BASE64_ENCODING: 'Datei oder Bild konnte nicht dekodiert werden, Base64-Kodierung erforderlich'
@@ -200,6 +204,8 @@ FILE_NOT_FOUND: 'Datei nicht gefunden'
 FILE_UPLOAD: 'Datei hochladen'
 FILE_PATH_READ_ONLY: 'Dateipfad nur lesen'
 FILE_SAVED_SUCCESSFULLY: 'Datei erfolgreich gespeichert'
+FILL_OR_GENERATE_A_NEW_PASSWORD_FIRST: 'Gib ein neues Passwort ein oder generiere eines.'
+FILL_THE_USERNAME_FIRST: 'Gib zuerst den Nutzernamen ein.'
 FIRST_NAME: Vorname
 FOLDER: Ordner
 FOLDER_ACCESS: Ordnerzugriff
