@@ -79,10 +79,13 @@ class securityMiddleware implements MiddlewareInterface
 		    # check captcha
 			if(isset($_SESSION['captcha']))
 			{
-				# if captcha field was filled correctly
-				if( 
-					(isset($params['captcha']))
-					&& (null !== $params['captcha']) 
+				# session phrase and POST field must both be present and non-null,
+				# otherwise comparePhrases will receive null and TypeError
+				if(
+					isset($_SESSION['phrase'])
+					&& is_string($_SESSION['phrase'])
+					&& (isset($params['captcha']))
+					&& (null !== $params['captcha'])
 					&& \Gregwar\Captcha\PhraseBuilder::comparePhrases($_SESSION['phrase'], $params['captcha'] )
 				)
 				{
