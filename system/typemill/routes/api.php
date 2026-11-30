@@ -138,7 +138,9 @@ if(isset($routes['api']) && !empty($routes['api']))
 		$resource 	= $pluginRoute['resource'] ?? false;
 		$privilege 	= $pluginRoute['privilege'] ?? false;
 
-		if($resources && $privilege)
+		# guard on the route's own privilege only: $resources (the global acl resource list) is always truthy here and must not be used (C-06).
+		# a route with a privilege but no resource stays protected and fails safe with a 403 on the null resource.
+		if($privilege)
 		{
 			# protected api requires authentication and authorization
 			$app->{$method}($route, $class)->setName($name)->add(new ApiAuthorization($acl, $resource, $privilege))->add(new ApiAuthentication($settings));

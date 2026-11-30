@@ -11,6 +11,7 @@ use Typemill\Models\Multilang;
 use Typemill\Models\Meta;
 use Typemill\Static\Translations;
 use Typemill\Events\OnMetaDefinitionsLoaded;
+use Typemill\Events\OnPageMetaUpdated;
 
 class ControllerApiAuthorMeta extends Controller
 {
@@ -404,8 +405,20 @@ class ControllerApiAuthorMeta extends Controller
 		{
 			$draftNavigation 	= $navigation->getFullDraftNavigation($urlinfo, $this->settings['langattr']);
 			$draftNavigation 	= $navigation->setActiveNaviItemsWithKeyPath($draftNavigation, $item->keyPathArray);
-			$item 				= $navigation->getItemWithKeyPath($draftNavigation, $item->keyPathArray);				
+			$item 				= $navigation->getItemWithKeyPath($draftNavigation, $item->keyPathArray);
 		}
+
+		# fire a meta-updated event so plugins (e.g. bettersearch) can invalidate caches
+		# when visibility flags (hide / noindex / allowedrole / alloweduser) change.
+		$this->c->get('dispatcher')->dispatch(
+			new OnPageMetaUpdated([
+				'item'     => $item,
+				'metadata' => $metadata,
+				'tab'      => $params['tab'],
+				'url'      => $params['url'] ?? null,
+			]),
+			'onPageMetaUpdated'
+		);
 
 		$response->getBody()->write(json_encode([
 			'navigation'	=> $draftNavigation,

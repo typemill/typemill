@@ -10,6 +10,7 @@
         "test:e2e:ui": "playwright test --project=chromium --ui",
         "test:plugins": "playwright test --project=plugins",
         "test:plugin:mcp": "playwright test --project=plugins plugins/mcp",
+        "test:plugin:askthedocs": "playwright test --project=plugins plugins/askthedocs",
         "test:list": "playwright test --list"
     },
     "repository": {

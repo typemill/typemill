@@ -78,7 +78,8 @@ if(isset($routes['web']) && !empty($routes['web']))
 		$resource 	= $pluginRoute['resource'] ?? false;
 		$privilege 	= $pluginRoute['privilege'] ?? false;
 
-		if($resources && $privilege)
+		# guard on the route's own privilege only: $resources (the global acl resource list) is always truthy here and must not be used (C-06)
+		if($privilege)
 		{
 			$app->{$method}($route, $class)->setName($name)->add(new CspHeadersMiddleware($settings, $cspFromPlugins, $cspFromTheme))->add(new WebAuthorization($routeParser, $acl, $resource, $privilege))->add(new WebRedirectIfUnauthenticated($routeParser));
 		}

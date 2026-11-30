@@ -8,9 +8,9 @@
       }
     }
   },
-  "model": "opencode/kimi-k2.7-code",
+  "model": "opencode/mistral-large-4",
   "agents": {
-    "title": { "model": "opencode/minimax-m3" }
+    "title": { "model": "opencode/mistral-large-4" }
   },
   "instructions": [
     "docs/08-ai/architecture.md",

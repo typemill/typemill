@@ -90,7 +90,26 @@ class ControllerApiGlobals extends Controller
 		}
 		else
 		{
-			$contentnavi 	= $navigation->getLiveNavigation($urlinfo, $langattr);	
+			$contentnavi 	= $navigation->getLiveNavigation($urlinfo, $langattr);
+
+			# if the user is restricted to certain folders (folderaccess), filter the live navigation accordingly (same as for drafts)
+			$folderaccess 	= $this->getFolderAccess($username);
+			if($folderaccess)
+			{
+				$contentnavi 	= $navigation->getAllowedFolders($contentnavi, $folderaccess);
+			}
+
+			# always strip user/role-restricted pages from the public navigation, so their urls cannot be enumerated (C-01).
+			# roles with content:read may read every page anyway (same bypass as in publicApiIsAllowed)
+			if(!$this->userroleIsAllowed($userrole, 'content', 'read'))
+			{
+				$restricted 	= [
+					'username' 	=> $username,
+					'userrole' 	=> $userrole,
+					'acl' 		=> $this->c->get('acl')
+				];
+				$contentnavi 	= $navigation->removePages($contentnavi, $hidden = true, $restricted);
+			}
 		}
 
 		if(!$contentnavi)
