@@ -1102,6 +1102,13 @@ class Storage
 		# validate name 
 		$name = basename($name);
 
+		if($this->isReservedMediaName($name))
+		{
+			$this->error = Translations::translate('You do not have enough rights.');
+
+			return false;
+		}
+
 		if(file_exists($this->fileFolder . $name) && unlink($this->fileFolder . $name))
 		{
 			return true;
@@ -1116,13 +1123,34 @@ class Storage
 
 		$name = basename($name);
 
-		if($name != '' && !in_array($name, array(".","..")))
+		if($name != '' && !in_array($name, array(".","..")) && !$this->isReservedMediaName($name) && strpbrk($name, '*?[]{}') === false)
 		{
 			foreach(glob($this->fileFolder . $name) as $file)
 			{
 				unlink($file);
 			}
 		}
+	}
+
+	# reserved names that must never be deleted through the media file api:
+	# dotfiles, the file-restriction registry and yaml configuration files
+	private function isReservedMediaName($name)
+	{
+		$extension = pathinfo($name, PATHINFO_EXTENSION);
+
+		if(
+			$name === ''
+			|| $name === '.'
+			|| $name === '..'
+			|| str_starts_with($name, '.')
+			|| strtolower($name) === 'filerestrictions.yaml'
+			|| in_array(strtolower((string)$extension), array('yaml', 'yml'), true)
+		)
+		{
+			return true;
+		}
+
+		return false;
 	}
 
 	##################
