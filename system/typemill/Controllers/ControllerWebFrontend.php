@@ -10,6 +10,7 @@ use Typemill\Models\Content;
 use Typemill\Models\Meta;
 use Typemill\Models\Multilang;
 use Typemill\Models\User;
+use Typemill\Models\Validation;
 use Typemill\Models\StorageWrapper;
 use Typemill\Events\OnPagetreeLoaded;
 use Typemill\Events\OnBreadcrumbLoaded;
@@ -254,7 +255,15 @@ class ControllerWebFrontend extends Controller
 					return $response->withHeader('Location', $referenceurl)->withStatus(302);
 					break;
 				case 'outlink':
-					return $response->withHeader('Location', $metadata['meta']['reference'])->withStatus(301);
+					$outlink = isset($metadata['meta']['reference']) && is_string($metadata['meta']['reference']) ? trim($metadata['meta']['reference']) : '';
+
+					# only redirect to absolute http(s) urls, block dangerous schemes like javascript: or data:
+					if((new Validation())->referenceLink(['reference' => $outlink]) === true)
+					{
+						return $response->withHeader('Location', $outlink)->withStatus(301);
+					}
+
+					# invalid outlink -> no redirect, render the page normally
 					break;
 				case 'copy':
 					$refpageinfo 		= $navigation->getPageInfoForUrl($metadata['meta']['reference'], $urlinfo, $langattr);

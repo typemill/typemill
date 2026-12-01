@@ -12,6 +12,12 @@ class Validation
 	# only used for recursive validation
 	public $errors = [];
 
+	# allowed "reference" values: internal path or absolute http(s) url without whitespace/control chars (blocks javascript:, data: etc.)
+	public const REFERENCE_PATTERN = '/^(?:\/[^\x00-\x20\x7F]*|https?:\/\/[^\x00-\x20\x7F]+)$/i';
+
+	# allowed "outlink" targets: absolute http(s) url without whitespace/control chars only
+	public const OUTLINK_PATTERN   = '/^https?:\/\/[^\x00-\x20\x7F]+$/i';
+
 	/**
 	* Constructor with custom validation rules 
 	*
@@ -275,6 +281,20 @@ class Validation
 
 			return true;
 		}, 'not a valid version format.');
+
+		# reference field: allow internal paths (/some/page) or absolute http(s) urls only, no whitespace/control chars
+		Validator::addRule('safeReference', function($field, $value, array $params, array $fields)
+		{
+			if(!is_string($value)){ return false; }
+			return preg_match(self::REFERENCE_PATTERN, trim($value)) === 1;
+		}, 'must be an internal path like /some/page or an absolute http(s) url');
+
+		# outlink target: allow absolute http(s) urls only, no whitespace/control chars
+		Validator::addRule('safeOutlink', function($field, $value, array $params, array $fields)
+		{
+			if(!is_string($value)){ return false; }
+			return preg_match(self::OUTLINK_PATTERN, trim($value)) === 1;
+		}, 'must be an absolute http(s) url');
 	}
 
 	# return valitron standard object
@@ -788,8 +808,33 @@ class Validation
 	public function metaInput(array $params)
 	{
 		$v = new Validator($params);
-		
+
 		$v->rule('required', ['url', 'tab', 'data']);
+
+		if($v->validate())
+		{
+			return true;
+		}
+
+		return $v->errors();
+	}
+
+	/**
+	* validation for the "reference" meta field when used as outlink (external redirect)
+	*
+	* Only absolute http(s) urls are accepted, so dangerous schemes like
+	* javascript: or data: can never end up in a Location header.
+	*
+	* @param array $params with the reference value, e.g. ['reference' => 'https://example.org']
+	* @return true or $v->errors with array of errors to use in json-response
+	*/
+
+	public function referenceLink(array $params)
+	{
+		$v = new Validator($params);
+
+		$v->rule('required', 'reference')->message('Reference is required for an outlink');
+		$v->rule('safeOutlink', 'reference');
 
 		if($v->validate())
 		{
@@ -927,6 +972,10 @@ class Validation
 		if(isset($fieldDefinitions['pattern']))
 		{
 			$v->rule('regex', $fieldName, '/^' . $fieldDefinitions['pattern'] . '$/');
+		}
+		if(isset($fieldDefinitions['safeurl']) && $fieldDefinitions['safeurl'])
+		{
+			$v->rule('safeReference', $fieldName);
 		}
 
 		switch($fieldDefinitions['type'])

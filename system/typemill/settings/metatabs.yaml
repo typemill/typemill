@@ -100,6 +100,7 @@ meta:
           placeholder: '/path/to/internal/page or https://exgernal-page.org'
           description: 'Use full relative path like "/somefolder/somefile" for internal pages or absolute url for external pages.'
           maxlength: 200
+          safeurl: true
         referencetype:
           type: radio
           label: Type of reference
