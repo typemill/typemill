@@ -505,11 +505,25 @@ class ControllerApiMultilang extends Controller
         	}
         }
 
-		# check the folderaccess scope for source and target before the shared index is written (task 24)
-		$targetUrl = (strpos($url, '/' . $lang . '/') === 0 OR $url === '/' . $lang) ? $url : '/' . $lang . $url;
+		# resolve the canonical translation url from the index; the supplied url must match it, otherwise
+		# the authorization check and the mutation would target different resources (task 09)
+		$actualUrl 			= $multilangData[$lang] ?? '';
+		$targetUrl 			= (strpos($url, '/' . $lang . '/') === 0 OR $url === '/' . $lang) ? $url : '/' . $lang . $url;
+		$actualTargetUrl 	= ($actualUrl AND (strpos($actualUrl, '/' . $lang . '/') === 0 OR $actualUrl === '/' . $lang)) ? $actualUrl : '/' . $lang . $actualUrl;
+
+		if(!$actualUrl OR $targetUrl !== $actualTargetUrl)
+		{
+			$response->getBody()->write(json_encode([
+				'message' => Translations::translate('You do not have enough rights.'),
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
+		# check the folderaccess scope for source and the actual target before the shared index is written (task 24)
 		if(
 			!$this->urlIsWithinFolderScope($request->getAttribute('c_username'), $multilangData[$baselang] ?? '/')
-			OR !$this->urlIsWithinFolderScope($request->getAttribute('c_username'), $targetUrl)
+			OR !$this->urlIsWithinFolderScope($request->getAttribute('c_username'), $actualTargetUrl)
 		)
 		{
 			$response->getBody()->write(json_encode([
@@ -519,27 +533,47 @@ class ControllerApiMultilang extends Controller
 			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
 		}
 
-		# update the multilangIndex
-		$multilangIndex[$pageid][$lang] = '';
-
-		$multilang->storeMultilangIndex($multilangIndex);
-
-		# update meta of the translation page
+		# resolve the actual translation page and check the update rights before anything is written (task 24)
+		# getSourceInfo expects the lang-prefixed url form used as key in the project navigation
 		$storage 			= new StorageWrapper($this->settings['storage']);
-		$targetInfo 		= $this->getSourceInfo($url, $lang);
+		$targetInfo 		= $this->getSourceInfo($actualTargetUrl, $lang);
+		$targetPath 		= false;
 
 		if($targetInfo)
 		{
 			if($targetInfo['extension'])
 			{
 				$targetPath = $targetInfo['pathWoE'] . '.yaml';
-				$this->updateMeta($storage, $targetPath, '');
 			}
 			else
 			{
 				$targetPath = $targetInfo['pathWoE'] . DIRECTORY_SEPARATOR . 'index.yaml';
-				$this->updateMeta($storage, $targetPath, '');
 			}
+
+			# rewriting the meta of an existing page is an update, so check the update rights, too (task 24)
+			$targetMeta = $storage->getYaml('contentFolder', '', $targetPath);
+			if(
+				!$this->userroleIsAllowed($request->getAttribute('c_userrole'), 'content', 'update')
+				AND !$this->userIsAllowed($request->getAttribute('c_username'), $targetMeta)
+			)
+			{
+				$response->getBody()->write(json_encode([
+					'message' => Translations::translate('You do not have enough rights.'),
+				]));
+
+				return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+			}
+		}
+
+		# update the multilangIndex
+		$multilangIndex[$pageid][$lang] = '';
+
+		$multilang->storeMultilangIndex($multilangIndex);
+
+		# update meta of the actual translation page
+		if($targetInfo AND $targetPath)
+		{
+			$this->updateMeta($storage, $targetPath, '');
 		}
 
 		$multilangData 	= $multilang->getMultilangData($pageid, $multilangIndex);
