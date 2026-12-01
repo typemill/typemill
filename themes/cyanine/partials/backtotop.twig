@@ -1,0 +1,10 @@
+{# Back to top button: fixed at the bottom right, appears after scrolling past the threshold #}
+{% if theme.backtotop %}
+<button type="button" id="backtotop" class="backtotop fixed" aria-label="{{ theme.backtotopLabel|default('Scroll to top') }}" data-threshold="{{ theme.backtotopThreshold|default(300) }}">
+	{% if theme.backtotopIcon %}
+	<svg class="icon icon-arrow-up" aria-hidden="true" focusable="false"><use xlink:href="#icon-arrow-up"></use></svg>
+	{% else %}
+	<span class="backtotop-text">{{ theme.backtotopLabel|default('Scroll to top') }}</span>
+	{% endif %}
+</button>
+{% endif %}

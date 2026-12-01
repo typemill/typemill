@@ -238,6 +238,9 @@
 					<path d="M8 2h16v4h-16v-4z"></path>
 					<path d="M30 8h-28c-1.1 0-2 0.9-2 2v10c0 1.1 0.9 2 2 2h6v8h16v-8h6c1.1 0 2-0.9 2-2v-10c0-1.1-0.9-2-2-2zM4 14c-1.105 0-2-0.895-2-2s0.895-2 2-2 2 0.895 2 2-0.895 2-2 2zM22 28h-12v-10h12v10z"></path>
 				</symbol>
+				<symbol id="icon-arrow-up" viewBox="0 0 32 32">
+					<path d="M16 2l-12 12h7v16h10V14h7z"></path>
+				</symbol>
 			</defs>
 		</svg>
 
@@ -254,6 +257,8 @@
 		{% block content %}{% endblock %}
 			
 		{% include 'partials/footer.twig' %}
+
+		{% include 'partials/backtotop.twig' %}
 
 		{% block javascripts %}
 
@@ -284,6 +289,56 @@
 							}
 						});
 					}
+				</script>
+			{% endif %}
+
+			{% if theme.backtotop %}
+				<script>
+				(function(){
+					"use strict";
+					var button = document.getElementById("backtotop");
+
+					if(button === null)
+					{
+						return;
+					}
+
+					var threshold = parseInt(button.dataset.threshold, 10);
+
+					if(isNaN(threshold) || threshold < 0)
+					{
+						threshold = 300;
+					}
+
+					var reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+					var toggle = function()
+					{
+						if(window.scrollY > threshold)
+						{
+							button.classList.add("visible");
+						}
+						else
+						{
+							button.classList.remove("visible");
+						}
+					};
+
+					window.addEventListener("scroll", toggle, {passive: true});
+					toggle();
+
+					button.addEventListener("click", function()
+					{
+						if("scrollBehavior" in document.documentElement.style)
+						{
+							window.scrollTo({top: 0, left: 0, behavior: reducedMotion ? "auto" : "smooth"});
+						}
+						else
+						{
+							window.scrollTo(0, 0);
+						}
+					});
+				})();
 				</script>
 			{% endif %}
 

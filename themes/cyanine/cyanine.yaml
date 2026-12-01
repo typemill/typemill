@@ -1,5 +1,5 @@
 name: Cyanine Theme
-version: 2.5.1
+version: 2.6.0
 description: 'Cyanine is a modern and flexible multi-purpose theme and the standard theme for Typemill.'
 author: Trendschau
 homepage: https://trendschau.net
@@ -39,6 +39,10 @@ settings:
   footer1: '### Footer 1'
   footer2: '### Footer 2'
   footer3: '### Footer 3'
+  backtotop: false
+  backtotopThreshold: '300'
+  backtotopLabel: 'Scroll to top'
+  backtotopIcon: true
 
 readymades:
   standard: 
@@ -697,6 +701,31 @@ forms:
           type: checkbox
           label: Icon
           checkboxlabel: use a print-icon instead of text
+
+    fieldsetBacktotop:
+      type: fieldset
+      legend: 'Back to Top Button'
+      fields:
+        backtotop:
+          type: checkbox
+          label: 'Back to top button'
+          checkboxlabel: 'Show a fixed button at the bottom right that scrolls back to the top of the page'
+        backtotopThreshold:
+          type: number
+          label: 'Scroll threshold in pixels'
+          placeholder: '300'
+          description: 'The button appears after the visitor has scrolled down this many pixels and disappears at the top of the page'
+          css: 'lg:w-half'
+        backtotopLabel:
+          type: text
+          label: 'Label for the button'
+          placeholder: 'Scroll to top'
+          description: 'Used as text (if no icon is used) and as ARIA label for screen readers'
+          css: 'lg:w-half'
+        backtotopIcon:
+          type: checkbox
+          label: Icon
+          checkboxlabel: use an arrow-icon instead of text
 
     fieldsetNavigations:
       type: fieldset

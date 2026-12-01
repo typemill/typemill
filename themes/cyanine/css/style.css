@@ -588,7 +588,7 @@ form input[type="submit"]:hover,form button:hover,.button:hover{
 }
 
 @media print {
-	#contentnav, nav, #bottompager,.widgetcontainer,.funcicons,.account,footer{
+	#contentnav, nav, #bottompager,.widgetcontainer,.funcicons,.account,footer,#backtotop{
 		display:  none;
 	}
 	.grid-main{
@@ -633,4 +633,43 @@ form input[type="submit"]:hover,form button:hover,.button:hover{
 	a.tm-heading-anchor {
 		display: none;
 	}
+}
+
+/************************************
+ * 		BACK TO TOP BUTTON			*
+ ************************************/
+
+.backtotop{
+	bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+	right: calc(1rem + env(safe-area-inset-right, 0px));
+	z-index: 90;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0.5rem;
+	border: 1px solid;
+	border-radius: 50%;
+	cursor: pointer;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity .3s ease, visibility .3s ease;
+}
+.backtotop.visible{
+	opacity: 1;
+	visibility: visible;
+}
+.backtotop:focus-visible{
+	outline: 3px solid currentColor;
+	outline-offset: 2px;
+}
+.backtotop .icon{
+	width: 1.25rem;
+	height: 1.25rem;
+}
+.backtotop .backtotop-text{
+	font-size: .75rem;
+	line-height: 1.1;
+	text-align: center;
 }
