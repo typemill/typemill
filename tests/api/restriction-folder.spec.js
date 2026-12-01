@@ -42,6 +42,19 @@ function authHeaders(user) {
     };
 }
 
+/**
+ * The navigation endpoint passes the PHP array straight to json_encode.
+ * When `Navigation::removePages()` unsets items (e.g. hidden pages), the
+ * keys are no longer contiguous and json_encode emits an object
+ * (`{"0": ..., "1": ..., "4": ...}`) instead of an array. Normalize both
+ * shapes to a plain array.
+ */
+function asArray(value) {
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === 'object') return Object.values(value);
+    return [];
+}
+
 test.describe('Folder restrictions (API)', () => {
     let handle;
 
@@ -128,20 +141,20 @@ test.describe('Folder restrictions (API)', () => {
             });
             expect(response.status()).toBe(200);
             const body = await response.json();
-            const folder = (body.navigation || []).find(
+            const folder = asArray(body.navigation).find(
                 (item) => item.elementType === 'folder' && item.urlRelWoF === FOLDER_URL
             );
             expect(folder, 'expected the restriction-test folder in the navigation').toBeDefined();
             expect(folder.allowedrole, 'folder must carry its own restriction').toBe('manager');
 
-            const plain = (folder.folderContent || []).find(
+            const plain = asArray(folder.folderContent).find(
                 (item) => item.urlRelWoF === PLAIN_URL
             );
             expect(plain, 'expected the plain sub-page in the folder').toBeDefined();
             expect(plain.allowedrole, 'plain sub-page must NOT carry the folder restriction (no cascade)').toBeFalsy();
             expect(plain.alloweduser, 'plain sub-page must NOT carry an inherited user restriction').toBeFalsy();
 
-            const restricted = (folder.folderContent || []).find(
+            const restricted = asArray(folder.folderContent).find(
                 (item) => item.urlRelWoF === RESTRICTED_URL
             );
             expect(restricted, 'expected the restricted sub-page in the folder').toBeDefined();
@@ -166,7 +179,7 @@ test.describe('Folder restrictions (API)', () => {
             const navResponse = await context.get(credentials.url('/api/v1/navigation'), { headers });
             expect(navResponse.status()).toBe(200);
             const navBody = await navResponse.json();
-            const folder = (navBody.navigation || []).find(
+            const folder = asArray(navBody.navigation).find(
                 (item) => item.elementType === 'folder' && item.urlRelWoF === FOLDER_URL
             );
             expect(folder, 'expected the restriction-test folder in the navigation').toBeDefined();

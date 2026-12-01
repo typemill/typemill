@@ -91,9 +91,14 @@ async function probeCaptchaEnabled(playwright, attempts = 25) {
 /**
  * POST a urlencoded login form to `/tm/login` with `Referer` set, since
  * SecurityMiddleware bounces POSTs without a Referer back to the login page.
+ *
+ * `maxRedirects: 0` is essential: Playwright's request context follows
+ * redirects by default, so the middleware's 302 would be followed to the
+ * login page and surface as a 200. The 302 itself is the contract here.
  */
 async function postLoginInContext(ctx, body) {
     return await ctx.post(LOGIN_URL, {
+        maxRedirects: 0,
         headers: {
             Referer: LOGIN_URL,
             'Content-Type': 'application/x-www-form-urlencoded',
