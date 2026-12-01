@@ -228,7 +228,8 @@ class Media
 				'name' 			=> $this->filename, 
 				'extension' 	=> $this->extension, 
 				'size' 			=> $size, 
-				'url' 			=> 'media/files/' . $this->getFullName()
+				'url' 			=> 'media/files/' . $this->getFullName(),
+				'info' 			=> pathinfo('media/files/' . $this->getFullName())
 			];
 		}
 

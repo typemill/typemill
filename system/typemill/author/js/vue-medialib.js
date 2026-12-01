@@ -327,8 +327,8 @@ const medialib = {
 
 			extensions: {
 				image: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg'],
-				video: ['.mp4', '.webm', '.ogg', '.mov', '.avi', '.mkv'],
-				audio: ['.mp3', '.wav', '.ogg', '.flac', '.m4a'],
+				video: ['.mp4', '.webm', '.ogg'],
+				audio: ['.mp3', '.ogg'],
 			},
 
 			maximagesize: 		10,
@@ -555,6 +555,14 @@ const medialib = {
 			}
 			else
 			{
+				if(!media.info || !media.info.extension)
+				{
+					let message = "Unsupported file type. Please select a valid media file.";
+					eventBus.$emit('publishermessage', message);
+					this.error = message;
+					return;
+				}
+
 				let extension   = media.info.extension.toUpperCase();
 				let size        = this.getSize(media.bytes);
 				media.name       = media.name + ' (' + extension + ', ' + size + ')';

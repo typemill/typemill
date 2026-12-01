@@ -298,6 +298,16 @@ class ControllerApiFile extends Controller
 
 		$storage = new StorageWrapper('\Typemill\Models\Storage');
 
+		# reserved names (dotfiles, filerestrictions.yaml, yaml files) must never be deleted
+		if($storage->isReservedMediaName(basename($params['name'])))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 		=> Translations::translate('You do not have enough rights.')
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 		# a file with a download restriction may only be deleted
 		# by users who hold the role the file is restricted to
 		$filename 		= 'media/files/' . basename($params['name']);

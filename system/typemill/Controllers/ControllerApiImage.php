@@ -607,6 +607,16 @@ class ControllerApiImage extends Controller
 
 		$storage = new StorageWrapper('\Typemill\Models\Storage');
 
+		# reserved names (dotfiles, yaml files) must never be deleted
+		if($storage->isReservedMediaName(basename($params['name'])))
+		{
+			$response->getBody()->write(json_encode([
+				'message' 	=> Translations::translate('You do not have enough rights.')
+			]));
+
+			return $response->withHeader('Content-Type', 'application/json')->withStatus(403);
+		}
+
 		$deleted = $storage->deleteImage($params['name']);
 
 		if($deleted)

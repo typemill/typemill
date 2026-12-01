@@ -1683,6 +1683,13 @@ bloxeditor.component('image-component', {
 		},
 		addFromMedialibFunction(value)
 		{
+			if(typeof value !== 'string')
+			{
+				let message = "Unsupported file type. Please select an image file (jpg, jpeg, png, gif, webp, svg).";
+				eventBus.$emit('publishermessage', message);
+				return;
+			}
+
 			this.imgfile 		= value;
 			this.imgpreview 	= data.urlinfo.baseurl + '/' + value;
 			this.showmedialib 	= false;
@@ -1697,6 +1704,10 @@ bloxeditor.component('image-component', {
 		},
 		hasSwitchPath()
 		{
+			if (typeof this.imgfile !== 'string')
+			{
+				return false;
+			}
 			if (this.imgfile.startsWith('media/live') || this.imgfile.startsWith('media/original'))
 			{
 				return true;
@@ -2139,6 +2150,13 @@ bloxeditor.component('file-component', {
 	methods: {
 		addFromMedialibFunction(file)
 		{
+			if(!file || !file.info || !file.info.extension)
+			{
+				let message = "Unsupported file type. Please select a valid file.";
+				eventBus.$emit('publishermessage', message);
+				return;
+			}
+
 			this.showmedialib 	= false;
 			this.savefile 		= false;
 			this.fileurl 		= file.url;
@@ -2549,7 +2567,7 @@ bloxeditor.component('video-component', {
 		            return;
 		        }
 		    } 
-		    else if (this.allowedExtensions.includes(file.info.extension.toLowerCase()))
+		    else if (file.info && file.info.extension && this.allowedExtensions.includes(file.info.extension.toLowerCase()))
 		    {
 		        this.filetitle    = file.name;
 		        this.fileextension = file.info.extension.toLowerCase();
@@ -2863,7 +2881,7 @@ bloxeditor.component('audio-component', {
 		    this.savefile      = false;
 		    this.filemeta      = true;
 
-			if (this.allowedExtensions.includes(file.info.extension.toLowerCase()))
+			if (file.info && file.info.extension && this.allowedExtensions.includes(file.info.extension.toLowerCase()))
 		    {
 		        this.filetitle    = file.name;
 		        this.fileextension = file.info.extension.toLowerCase();

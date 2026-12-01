@@ -970,8 +970,15 @@ class Storage
 
 	public function deleteImage($name)
 	{
-		# validate name 
+		# validate name
 		$name = basename($name);
+
+		if($this->isReservedMediaName($name))
+		{
+			$this->error = Translations::translate('You do not have enough rights.');
+
+			return false;
+		}
 
 		if(!file_exists($this->liveFolder . $name) OR !unlink($this->liveFolder . $name))
 		{
@@ -1109,10 +1116,19 @@ class Storage
 			return false;
 		}
 
-		if(file_exists($this->fileFolder . $name) && unlink($this->fileFolder . $name))
+		if(!file_exists($this->fileFolder . $name))
+		{
+			$this->error = Translations::translate('File not found.');
+
+			return false;
+		}
+
+		if(unlink($this->fileFolder . $name))
 		{
 			return true;
 		}
+
+		$this->error = Translations::translate('We could not delete the file.');
 
 		return false;
 	}
@@ -1132,9 +1148,15 @@ class Storage
 		}
 	}
 
-	# reserved names that must never be deleted through the media file api:
-	# dotfiles, the file-restriction registry and yaml configuration files
-	private function isReservedMediaName($name)
+	/**
+	 * Checks if a media filename is reserved and must never be deleted
+	 * through the media file api: dotfiles, the file-restriction registry
+	 * (filerestrictions.yaml) and yaml configuration files.
+	 *
+	 * @param string $name The filename to check.
+	 * @return bool True if the name is reserved and must not be deleted.
+	 */
+	public function isReservedMediaName($name)
 	{
 		$extension = pathinfo($name, PATHINFO_EXTENSION);
 
