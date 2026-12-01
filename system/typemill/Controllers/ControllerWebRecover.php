@@ -89,14 +89,19 @@ class ControllerWebRecover extends Controller
 				$messagetext	= $parsedown->markup($contentArray);
 			}
 
-			$message 		= $messagetext . "<br/><br/>" . $link;
+			# separate variable: $message must stay on the generic text for the response
+			$mailmessage 	= $messagetext . "<br/><br/>" . $link;
 
-			$send = $mail->send($requiredUser['email'], $subject, $message);
+			$send = $mail->send($requiredUser['email'], $subject, $mailmessage);
 
 			if(!$send)
 			{
-				$title 		= Translations::translate('Error sending email');
-				$message 	= Translations::translate('Dear ') . $requiredUser['username'] . ', ' . Translations::translate('we could not send the email with the password instructions to your address. Reason: ') . $mail->error;
+				# never reveal in the response whether the email exists or why sending failed (CWE-204):
+				# keep the generic title/message from above and log the reason server-side only
+				if(isset($settings['securitylog']) && $settings['securitylog'])
+				{
+					\Typemill\Static\Helpers::addLogEntry('password recovery email could not be sent: ' . $mail->error);
+				}
 			}
 			else
 			{
@@ -104,10 +109,9 @@ class ControllerWebRecover extends Controller
 				$user->setValue('recoverdate', $recoverdate);
 				$user->setValue('recovertoken', $recovertoken);
 				$user->updateUser();
-
-				$title 		= Translations::translate('Check your inbox');
-				$message 	= Translations::translate('Dear ') . $requiredUser['username'] . ', ' . Translations::translate('please check the inbox of your email account for more instructions.') . ' ' . Translations::translate('Do not forget to check your spam-folder if your inbox is empty.');
-			}			
+			}
+			# $title and $message stay on the generic defaults, so the response is identical
+			# for registered and unregistered emails
 		}
 		elseif($requiredUser)
 		{
