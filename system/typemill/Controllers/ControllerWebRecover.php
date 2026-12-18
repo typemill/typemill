@@ -16,11 +16,11 @@ class ControllerWebRecover extends Controller
 	protected function getAuthPageSettings(): array
 	{
 		return [
-			'authpagebgcolor'        => $this->settings['authpagebgcolor'] ?? '#0d9488',
-			'authpagetextcolor'      => $this->settings['authpagetextcolor'] ?? '#ffffff',
+			'authpagebgcolor'        => Validation::colorOrDefault($this->settings['authpagebgcolor'] ?? null, '#0d9488'),
+			'authpagetextcolor'      => Validation::colorOrDefault($this->settings['authpagetextcolor'] ?? null, '#ffffff'),
 			'authpagerightside'      => $this->settings['authpagerightside'] ?? true,
-			'authpagerightbg'        => $this->settings['authpagerightbg'] ?? '#ffffff',
-			'authpagerighttextcolor' => $this->settings['authpagerighttextcolor'] ?? '#000000',
+			'authpagerightbg'        => Validation::colorOrDefault($this->settings['authpagerightbg'] ?? null, '#ffffff'),
+			'authpagerighttextcolor' => Validation::colorOrDefault($this->settings['authpagerighttextcolor'] ?? null, '#000000'),
 			'authpagerightcontent'   => $this->settings['authpagerightcontent'] ?? '',
 			'authpagestacked'        => $this->settings['authpagestacked'] ?? false,
 		];
@@ -107,7 +107,8 @@ class ControllerWebRecover extends Controller
 			{
 				# update user
 				$user->setValue('recoverdate', $recoverdate);
-				$user->setValue('recovertoken', $recovertoken);
+				# store only the hash of the token at rest; the raw token exists only in the emailed link
+				$user->setValue('recovertoken', hash('sha256', $recovertoken));
 				$user->updateUser();
 			}
 			# $title and $message stay on the generic defaults, so the response is identical
@@ -137,7 +138,7 @@ class ControllerWebRecover extends Controller
 		$params	 		= $request->getQueryParams();
 		$securitylog  	= ( isset($this->settings['securitylog']) && $this->settings['securitylog'] ) ? true : false;
 
-		if(!isset($params['username']) OR !isset($params['recovertoken']))
+		if(!isset($params['username']) OR !is_string($params['username']) OR !isset($params['recovertoken']) OR !is_string($params['recovertoken']))
 		{
 			if($securitylog)
 			{
@@ -166,7 +167,12 @@ class ControllerWebRecover extends Controller
 
 		$requiredUser = $user->getUserData();
 
-		if(!isset($requiredUser['recovertoken']) OR $requiredUser['recovertoken'] != $params['recovertoken'] )
+		if(
+			!isset($requiredUser['recovertoken'])
+			OR !is_string($requiredUser['recovertoken'])
+			OR !is_string($params['recovertoken'])
+			OR !hash_equals($requiredUser['recovertoken'], hash('sha256', $params['recovertoken']))
+		)
 		{
 			if($securitylog)
 			{
@@ -245,7 +251,7 @@ class ControllerWebRecover extends Controller
 		$settings 		= $this->c->get('settings');
 		$securitylog 	= ( isset($settings['securitylog']) && $settings['securitylog'] ) ? true : false;
 
-		if(!isset($params['username']) OR !isset($params['recovertoken']))
+		if(!isset($params['username']) OR !is_string($params['username']) OR !isset($params['recovertoken']) OR !is_string($params['recovertoken']))
 		{
 			if($securitylog)
 			{
@@ -287,7 +293,12 @@ class ControllerWebRecover extends Controller
 
 		$requiredUser = $user->getUserData();
 
-		if(!isset($requiredUser['recovertoken']) OR $requiredUser['recovertoken'] != $params['recovertoken'] )
+		if(
+			!isset($requiredUser['recovertoken'])
+			OR !is_string($requiredUser['recovertoken'])
+			OR !is_string($params['recovertoken'])
+			OR !hash_equals($requiredUser['recovertoken'], hash('sha256', $params['recovertoken']))
+		)
 		{
 			if($securitylog)
 			{

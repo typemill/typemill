@@ -18,6 +18,22 @@ class Validation
 	# allowed "outlink" targets: absolute http(s) url without whitespace/control chars only
 	public const OUTLINK_PATTERN   = '/^https?:\/\/[^\x00-\x20\x7F]+$/i';
 
+	# allowed color values: hex color or CSS named-color keyword (letters only, so no attribute/CSS metacharacters)
+	# keep in sync with the "pattern" of the authpage* fields in settings/system.yaml
+	public const COLOR_PATTERN = '/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)$/';
+
+	# check a value against COLOR_PATTERN
+	public static function isColor($value): bool
+	{
+		return is_string($value) && preg_match(self::COLOR_PATTERN, $value) === 1;
+	}
+
+	# return the value if it is a valid color, otherwise the fallback (sanitizes stored settings before rendering)
+	public static function colorOrDefault($value, string $default): string
+	{
+		return self::isColor($value) ? $value : $default;
+	}
+
 	/**
 	* Constructor with custom validation rules 
 	*
@@ -874,7 +890,8 @@ class Validation
 	public function recoverPassword(array $params)
 	{
 		$v = new Validator($params);
-		$v->rule('required', ['password', 'passwordrepeat']);
+		$v->rule('required', ['username', 'recovertoken', 'password', 'passwordrepeat']);
+		$v->rule('regex', 'recovertoken', '/^[a-f0-9]{64}$/');
 		$v->rule('lengthBetween', 'password', 5, 256);
 		$v->rule('equals', 'passwordrepeat', 'password');
 		

@@ -49,14 +49,28 @@ class securityMiddleware implements MiddlewareInterface
 			$params 	= $request->getParsedBody();
 			$referer 	= $request->getHeader('HTTP_REFERER');
 
+			# in setup mode the auth-routes are not registered, so redirect to setup instead
+			$redirectRoute = (isset($this->settings['setup']) && $this->settings['setup']) ? 'setup.show' : 'auth.login';
+
 			if(!$referer OR $referer == '')
 			{
 				$response = new Response();
 
-				# in setup mode the auth-routes are not registered, so redirect to setup instead
-				$redirect = (isset($this->settings['setup']) && $this->settings['setup']) ? 'setup.show' : 'auth.login';
+				return $response->withHeader('Location', $this->router->urlFor($redirectRoute))->withStatus(302);
+			}
 
-				return $response->withHeader('Location', $this->router->urlFor($redirect))->withStatus(302);
+			# CSRF: a referer from another origin means the POST was triggered from an attacker-controlled page
+			# (browsers send at least the origin as referer on cross-site form posts), so reject it
+			if(!$this->isSameOriginReferer($referer[0], $request))
+			{
+				if(isset($this->settings['securitylog']) && $this->settings['securitylog'])
+				{
+					\Typemill\Static\Helpers::addLogEntry('cross-origin referer rejected ' . $referer[0]);
+				}
+
+				$response = new Response();
+
+				return $response->withHeader('Location', $this->router->urlFor($redirectRoute))->withStatus(302);
 			}
 
 			# simple bot check with honeypot
@@ -72,8 +86,9 @@ class securityMiddleware implements MiddlewareInterface
 				}
 
 				$response = new Response();
-				
-				return $response->withHeader('Location', $referer[0])->withStatus(302);
+
+				# never redirect to the client-controlled referer, only to an internal route
+				return $response->withHeader('Location', $this->router->urlFor($redirectRoute))->withStatus(302);
 			}
 
 		    # check captcha
@@ -115,8 +130,9 @@ class securityMiddleware implements MiddlewareInterface
 #					$this->flash->addMessage('error', 'Captcha is wrong.');
 
 					$response = new Response();
-					
-					return $response->withHeader('Location', $referer[0])->withStatus(302);
+
+					# never redirect to the client-controlled referer, only to an internal route
+					return $response->withHeader('Location', $this->router->urlFor($redirectRoute))->withStatus(302);
 				}
 			}
 
@@ -161,5 +177,70 @@ class securityMiddleware implements MiddlewareInterface
 		$response = $handler->handle($request);
 
 		return $response;		
+	}
+
+	/**
+	 * Checks that the referer points to the same origin as the request.
+	 * The configured fqdn is the canonical origin when set (scheme included),
+	 * otherwise the request's own host is used and the scheme is ignored,
+	 * so setups behind a reverse proxy keep working.
+	 */
+	protected function isSameOriginReferer(string $referer, Request $request) :bool
+	{
+		$refererParts = parse_url($referer);
+
+		if($refererParts === false OR !isset($refererParts['host']) OR $refererParts['host'] === '')
+		{
+			return false;
+		}
+
+		if(isset($this->settings['fqdn']) && trim($this->settings['fqdn']) !== '')
+		{
+			$fqdn 		= trim($this->settings['fqdn']);
+			$fqdn 		= preg_match('#^https?://#i', $fqdn) ? $fqdn : 'https://' . $fqdn;
+			$expected 	= parse_url($fqdn);
+
+			if($expected === false OR !isset($expected['host']))
+			{
+				return false;
+			}
+
+			# scheme can be compared because the fqdn defines the canonical one
+			if(
+				isset($expected['scheme'])
+				&& isset($refererParts['scheme'])
+				&& strtolower($expected['scheme']) !== strtolower($refererParts['scheme'])
+			)
+			{
+				return false;
+			}
+		}
+		else
+		{
+			$expected = [
+				'host' 	=> $request->getUri()->getHost(),
+				'port' 	=> $request->getUri()->getPort()
+			];
+		}
+
+		if(strtolower($refererParts['host']) !== strtolower($expected['host']))
+		{
+			return false;
+		}
+
+		# compare ports only when the expected origin defines one explicitly
+		if(isset($expected['port']) && $expected['port'] !== null)
+		{
+			$refererPort = isset($refererParts['port'])
+				? $refererParts['port']
+				: (isset($refererParts['scheme']) && strtolower($refererParts['scheme']) == 'http' ? 80 : 443);
+
+			if($refererPort !== $expected['port'])
+			{
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

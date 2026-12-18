@@ -25,6 +25,10 @@ class ControllerWebAuth extends Controller
 	public function login(Request $request, Response $response)
 	{
         $input 			= $request->getParsedBody();
+
+		# a new login attempt invalidates any previous pending 2FA state
+		unset($_SESSION['authpending']);
+
 		$validation		= new Validation();
 		$securitylog 	= $this->settings['securitylog'] ?? false;
 		$debug 			= $this->settings['displayErrorDetails'] ?? false;
@@ -89,6 +93,9 @@ class ControllerWebAuth extends Controller
 		    {
 		        $userdata = array_merge($userdata, $authResult['userdata']);
 		    }
+
+		    # plugin authenticated the user, so mark the password stage as passed for this session/device
+		    $this->setPendingAuth($userdata['username']);
 
 		    # 2FA / authcode
 		    if($this->showAuthcodePage($user, $userdata))
@@ -160,10 +167,14 @@ class ControllerWebAuth extends Controller
 				\Typemill\Static\Helpers::addLogEntry('login: wrong password');
 			}
 
+			# invalidate any stored authcode, so that no valid code exists without a correct password
+			$this->invalidateAuthcode($user);
+
 			# always show authcode page, so attacker does not know if email or password was wrong or mail was send.
-	        if($this->showAuthcodePage($user, $userdata))
+			# no code is generated and no mail is sent, but keep a similar delay to avoid a timing oracle.
+	        if($this->isAuthcodeActive($this->settings))
 	        {
-				# a bit slower because send mail takes some time usually
+				# a bit slower because sending mail takes some time usually
 				usleep(rand(100000, 200000));
 
 				# show authcode page
@@ -181,6 +192,9 @@ class ControllerWebAuth extends Controller
 
 			return $response->withHeader('Location', $this->routeParser->urlFor('auth.show'))->withStatus(302);
 		}
+
+		# password verified: mark this session/device as passed the first factor before any authcode is accepted
+		$this->setPendingAuth($userdata['username']);
 
 		if($this->showAuthcodePage($user, $userdata))
 		{
@@ -255,6 +269,23 @@ class ControllerWebAuth extends Controller
 		}
 
 		$userdata 		= $user->getUserData();
+
+		# the email verification code is only accepted if the password stage was
+		# successfully completed in this session on this device within the last 5 minutes
+		if(!$this->hasValidPendingAuth($userdata['username'] ?? ''))
+		{
+			if($securitylog)
+			{
+				\Typemill\Static\Helpers::addLogEntry('login: verification code submitted without successful password verification.');
+			}
+
+			if($this->c->get('flash'))
+			{
+				$this->c->get('flash')->addMessage('error', Translations::translate('The verification was wrong or outdated, please start again.'));
+			}
+
+			return $response->withHeader('Location', $this->routeParser->urlFor('auth.show'))->withStatus(302);
+		}
 
 		# slow down brute force attempts
 		usleep(300000);
@@ -344,6 +375,9 @@ class ControllerWebAuth extends Controller
 
 		# update userdata
 		$user->updateUser();
+
+		# the pending 2FA state is one-time: consume it before the session is established
+		unset($_SESSION['authpending']);
 
 		$user->login();
 
@@ -563,11 +597,11 @@ class ControllerWebAuth extends Controller
 	protected function getAuthPageSettings(): array
 	{
 		return [
-			'authpagebgcolor'        => $this->settings['authpagebgcolor'] ?? '#0d9488',
-			'authpagetextcolor'      => $this->settings['authpagetextcolor'] ?? '#ffffff',
+			'authpagebgcolor'        => Validation::colorOrDefault($this->settings['authpagebgcolor'] ?? null, '#0d9488'),
+			'authpagetextcolor'      => Validation::colorOrDefault($this->settings['authpagetextcolor'] ?? null, '#ffffff'),
 			'authpagerightside'      => $this->settings['authpagerightside'] ?? true,
-			'authpagerightbg'        => $this->settings['authpagerightbg'] ?? '#ffffff',
-			'authpagerighttextcolor' => $this->settings['authpagerighttextcolor'] ?? '#000000',
+			'authpagerightbg'        => Validation::colorOrDefault($this->settings['authpagerightbg'] ?? null, '#ffffff'),
+			'authpagerighttextcolor' => Validation::colorOrDefault($this->settings['authpagerighttextcolor'] ?? null, '#000000'),
 			'authpagerightcontent'   => $this->settings['authpagerightcontent'] ?? '',
 			'authpagestacked'        => $this->settings['authpagestacked'] ?? false,
 		];
@@ -650,6 +684,56 @@ class ControllerWebAuth extends Controller
 		}
 
 		return false;
+	}
+
+	# mark in the session that the password stage was passed for this username on this device
+	private function setPendingAuth(string $username)
+	{
+		$_SESSION['authpending'] = [
+			'username' 		=> $username,
+			'fingerprint' 	=> $this->generateDeviceFingerprint(),
+			'time' 			=> time(),
+		];
+	}
+
+	# check the pending 2FA state: must exist, match username and device fingerprint, and be fresh (5 minutes)
+	private function hasValidPendingAuth(string $username)
+	{
+		$pending = $_SESSION['authpending'] ?? false;
+
+		if(!$pending || !is_array($pending))
+		{
+			return false;
+		}
+
+		if(($pending['username'] ?? null) !== $username)
+		{
+			return false;
+		}
+
+		if(($pending['fingerprint'] ?? null) !== $this->generateDeviceFingerprint())
+		{
+			return false;
+		}
+
+		if(time() - ($pending['time'] ?? 0) > 300)
+		{
+			return false;
+		}
+
+		return true;
+	}
+
+	# remove any stored authcode, so no valid code exists (used after a wrong password)
+	private function invalidateAuthcode($user)
+	{
+		$userdata = $user->getUserData();
+
+		if(isset($userdata['authcodedata']) && $userdata['authcodedata'])
+		{
+			$user->unsetValue('authcodedata');
+			$user->updateUser();
+		}
 	}
 
 	private function validateAuthcode($userdata, $authcode)

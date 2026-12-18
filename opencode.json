@@ -1,15 +1,14 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "providers": {
+  "provider": {
     "opencode": {
-      "settings": {
-        "timeout": 600000,
-        "setCacheKey": false
+      "options": {
+        "timeout": 600000
       }
     }
   },
   "model": "opencode/mistral-large-4",
-  "agents": {
+  "agent": {
     "title": { "model": "opencode/mistral-large-4" }
   },
   "instructions": [

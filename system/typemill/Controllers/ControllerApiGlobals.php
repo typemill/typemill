@@ -487,7 +487,20 @@ class ControllerApiGlobals extends Controller
 			}
 			else
 			{
-				$lines = preg_split('/\r\n|\n|\r/', $logfile);				
+				$lines = preg_split('/\r\n|\n|\r/', $logfile);
+
+				# entries are HTML-escaped when written (see Helpers::addLogEntry), so a raw "<"
+				# can only come from a legacy entry written before that fix: escape it, otherwise
+				# it would execute as markup when rendered with v-html in the Kixote console
+				$lines = array_map(function($line)
+				{
+					if(strpos($line, '<') !== false)
+					{
+						$line = htmlspecialchars($line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+					}
+
+					return $line;
+				}, $lines);
 			}
 
 			$response->getBody()->write(json_encode([

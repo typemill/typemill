@@ -51,9 +51,10 @@ function registeredEmail() {
 }
 
 async function postRecover(context, email, extraOptions = {}) {
-    const url = credentials.url('/tm/recover');
+    // SecurityMiddleware rejects POSTs whose Referer has no host (a relative
+    // Referer is treated as cross-origin), so the Referer must be ABSOLUTE.
+    const url = new URL(credentials.url('/tm/recover'), BASE_URL).href;
     return context.post(url, {
-        // SecurityMiddleware silently redirects POSTs without a Referer.
         headers: { Referer: url },
         form: { email },
         ...extraOptions,

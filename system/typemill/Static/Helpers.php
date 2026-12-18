@@ -30,6 +30,11 @@ class Helpers{
 
 	public static function addLogEntry($action)
 	{
+		# sanitize the logged action: strip control characters (incl. CR/LF) and escape HTML,
+		# so attacker-controlled input (e.g. the Referer header) cannot be used for stored XSS
+		$action 	= preg_replace('/[\x00-\x1F\x7F]/', '', (string) $action);
+		$action 	= htmlspecialchars($action, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
 		$line 		= self::getUserIP();
 		$line 		.= ';' . date("Y-m-d H:i:s");
 		$line 		.= ';' . $action;

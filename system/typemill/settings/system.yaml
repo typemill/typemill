@@ -245,21 +245,25 @@ fieldsetauthpage:
       type: text
       label: 'Background color (form side)'
       placeholder: '#0d9488'
+      pattern: '(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)'
       css: lg:w-half
     authpagetextcolor:
       type: text
       label: 'Text color (form side)'
       placeholder: '#ffffff'
+      pattern: '(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)'
       css: lg:w-half
     authpagerightbg:
       type: text
       label: 'Background color (info side)'
       placeholder: '#ffffff'
+      pattern: '(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)'
       css: lg:w-half
     authpagerighttextcolor:
       type: text
       label: 'Text color (info side)'
       placeholder: '#000000'
+      pattern: '(#[0-9a-fA-F]{3,8}|[a-zA-Z]+)'
       css: lg:w-half
     authpagerightcontent:
       type: textarea
