@@ -21,6 +21,13 @@
  * directory is group-writable for the test user; files created through the API
  * are owned by www-data and not writable) and triggers a navigation rebuild via
  * DELETE /api/v1/clearnavigation. The fixture files are removed in afterAll.
+ *
+ * Cleanup gotcha: creating a page via POST /api/v1/article makes the core
+ * renumber ALL root content files with sequential order prefixes
+ * (Storage::moveContentFile), so the fixture written as `99-<slug>.*` is
+ * renamed to e.g. `03-<slug>.*`. Removing only the original path silently
+ * no-ops and leaves the page behind. removeLegacyFixture() therefore matches
+ * any order prefix, and beforeAll clears leftovers from earlier runs.
  */
 
 const { test, expect } = require('@playwright/test');
@@ -98,10 +105,20 @@ function removeLegacyFixture(files) {
     for (const file of Object.values(files)) {
         try { fs.unlinkSync(file); } catch { /* already gone */ }
     }
+    // The core may have renumbered the fixture (e.g. 99- -> 03-) when another
+    // page was created via the API, so also remove any *-LEGACY_SLUG.* file.
+    const contentDir = path.join(REPO_ROOT, 'content');
+    const pattern = new RegExp('(^|-)' + LEGACY_SLUG + '\\.(md|txt|yaml)$');
+    for (const name of fs.readdirSync(contentDir)) {
+        if (pattern.test(name)) {
+            try { fs.unlinkSync(path.join(contentDir, name)); } catch { /* already gone */ }
+        }
+    }
 }
 
 test.describe('stored XSS in page title (task 10-03)', () => {
     test.beforeAll(async ({ playwright }) => {
+        removeLegacyFixture({}); // clear leftovers from earlier (broken) runs
         legacyFiles = writeLegacyFixture();
         const context = await adminSession(playwright);
         try {

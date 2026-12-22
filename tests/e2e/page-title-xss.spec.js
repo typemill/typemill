@@ -10,6 +10,12 @@
  *
  * The fixture page is written directly into content/ (simulating pre-fix
  * stored content, which the API now rejects) and removed in afterAll.
+ *
+ * Cleanup gotcha: creating a page via POST /api/v1/article renumbers ALL root
+ * content files with sequential order prefixes (Storage::moveContentFile), so
+ * the fixture written as `99-<slug>.*` may be renamed to e.g. `03-<slug>.*`.
+ * removeFixture() therefore matches any order prefix, and beforeAll clears
+ * leftovers from earlier runs.
  */
 
 const { test, expect } = require('@playwright/test');
@@ -49,6 +55,15 @@ function removeFixture() {
         try { fs.unlinkSync(file); } catch { /* already gone */ }
     }
     fixtureFiles = [];
+    // The core may have renumbered the fixture (e.g. 99- -> 03-) when another
+    // page was created via the API, so also remove any *-SLUG.* file.
+    const contentDir = path.join(REPO_ROOT, 'content');
+    const pattern = new RegExp('(^|-)' + SLUG + '\\.(md|txt|yaml)$');
+    for (const name of fs.readdirSync(contentDir)) {
+        if (pattern.test(name)) {
+            try { fs.unlinkSync(path.join(contentDir, name)); } catch { /* already gone */ }
+        }
+    }
 }
 
 async function clearNavigation(playwright) {
@@ -63,6 +78,7 @@ async function clearNavigation(playwright) {
 
 test.describe('page title XSS does not execute in the browser (task 10-03)', () => {
     test.beforeAll(async ({ playwright }) => {
+        removeFixture(); // clear leftovers from earlier (broken) runs
         writeFixture();
         await clearNavigation(playwright);
     });

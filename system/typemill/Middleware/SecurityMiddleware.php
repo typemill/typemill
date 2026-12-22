@@ -47,7 +47,8 @@ class securityMiddleware implements MiddlewareInterface
 			}
 
 			$params 	= $request->getParsedBody();
-			$referer 	= $request->getHeader('HTTP_REFERER');
+			# PSR-7 header name; slim/psr7 >= 1.9 no longer strips an "HTTP_" prefix in getHeader()
+			$referer 	= $request->getHeader('Referer');
 
 			# in setup mode the auth-routes are not registered, so redirect to setup instead
 			$redirectRoute = (isset($this->settings['setup']) && $this->settings['setup']) ? 'setup.show' : 'auth.login';
