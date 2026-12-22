@@ -6,10 +6,15 @@
  * was present, so every non-/api/ POST (login, recover, ...) could be
  * triggered from an attacker-controlled page, since browsers send at least
  * the origin as Referer on cross-site form posts. The fix rejects POSTs
- * whose Referer origin does not match the request origin (the configured
- * `fqdn` when set, otherwise the request host), and the honeypot /
+ * whose Referer origin does not match the request origin, and the honeypot /
  * wrong-captcha branches no longer redirect to the raw client-controlled
  * Referer value.
+ *
+ * Since task 10-04 (PikaPods/docker), the check prefers the browser-set
+ * `Sec-Fetch-Site` header and otherwise compares hosts only — scheme and
+ * port are ignored because they are unreliable behind a reverse proxy
+ * (X-Forwarded-Proto/Port), and the configured `fqdn` is an *additional*
+ * allowed host, not a canonical origin.
  *
  * Conventions: `maxRedirects: 0` because the 302 itself is the contract;
  * `baseURL` is host-only and all URLs are built via credentials.url().
@@ -62,8 +67,8 @@ function setSetting(key, value) {
  * POST a urlencoded form with maxRedirects: 0 so the middleware's 302 is
  * visible. `referer: null` sends no Referer header at all.
  */
-async function postForm(ctx, url, form, referer) {
-    const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+async function postForm(ctx, url, form, referer, extraHeaders) {
+    const headers = { 'Content-Type': 'application/x-www-form-urlencoded', ...(extraHeaders || {}) };
     if (referer !== null && referer !== undefined) headers.Referer = referer;
     return ctx.post(url, { maxRedirects: 0, headers, data: form });
 }
@@ -278,14 +283,16 @@ test.describe('referer origin check on POST /tm/recover', () => {
     });
 });
 
-test.describe('fqdn as canonical origin (scheme compared)', () => {
+test.describe('fqdn as additional allowed origin (scheme ignored, task 10-04)', () => {
     let backup = null;
     let enabled = false;
 
-    // instance is plain http, so fqdn with https scheme makes same-host
-    // http referers rejectable — that is what the probe looks for
-    const FQDN = 'https://' + HOST;
-    const HTTPS_REFERER = 'https://' + HOST + LOGIN_URL;
+    // fqdn points to a public host that differs from the local request host;
+    // a referer matching that host is only accepted once a worker has loaded
+    // the fqdn setting (before that, the request-host fallback rejects it)
+    const FQDN = 'https://public.example.com';
+    const FQDN_REFERER = FQDN + credentials.url('/tm/login');
+    const FQDN_REFERER_HTTP = 'http://public.example.com' + credentials.url('/tm/login');
 
     const SKIP_REASON =
         'fqdn=' + FQDN + ' did not take effect — Apache workers may be ' +
@@ -296,14 +303,13 @@ test.describe('fqdn as canonical origin (scheme compared)', () => {
         backup = backupSettings();
         setSetting('fqdn', FQDN);
 
-        // probe: an absolute same-host http referer must start being
-        // rejected once a worker has loaded the fqdn (before that, the
-        // request-host fallback accepts it)
+        // probe: a referer on the fqdn host must start being accepted once a
+        // worker has loaded the fqdn (before that it is rejected)
         for (let i = 0; i < 25; i++) {
             const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
             try {
-                const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER);
-                if (res.status() === 302 && res.headers().location === LOGIN_URL) {
+                const res = await postForm(ctx, LOGIN_URL, loginForm(), FQDN_REFERER);
+                if (res.status() === 302 && res.headers().location === CONTENT_URL) {
                     enabled = true;
                     break;
                 }
@@ -324,11 +330,11 @@ test.describe('fqdn as canonical origin (scheme compared)', () => {
         }
     });
 
-    test('Referer matching fqdn scheme+host is accepted', async ({ playwright }) => {
+    test('Referer matching the fqdn host is accepted', async ({ playwright }) => {
         test.skip(!enabled, SKIP_REASON);
         const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
         try {
-            const res = await postForm(ctx, LOGIN_URL, loginForm(), HTTPS_REFERER);
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), FQDN_REFERER);
             expect(res.status()).toBe(302);
             expect(res.headers().location).toBe(CONTENT_URL);
         } finally {
@@ -336,11 +342,199 @@ test.describe('fqdn as canonical origin (scheme compared)', () => {
         }
     });
 
-    test('same-host Referer with scheme differing from fqdn is rejected', async ({ playwright }) => {
+    test('scheme is ignored: http Referer on the fqdn host is accepted too', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), FQDN_REFERER_HTTP);
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('Referer matching the request host is still accepted when fqdn is set elsewhere', async ({ playwright }) => {
         test.skip(!enabled, SKIP_REASON);
         const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
         try {
             const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER);
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('cross-origin Referer is still rejected when fqdn is set', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), CROSS_ORIGIN_REFERER);
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(LOGIN_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+});
+
+test.describe('Sec-Fetch-Site header wins over Referer (task 10-04)', () => {
+    test('Sec-Fetch-Site: same-origin allows login even with a cross-origin Referer', async ({ playwright }) => {
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), CROSS_ORIGIN_REFERER, { 'Sec-Fetch-Site': 'same-origin' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('Sec-Fetch-Site: none is allowed', async ({ playwright }) => {
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER, { 'Sec-Fetch-Site': 'none' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('Sec-Fetch-Site: cross-site is rejected even with a same-origin Referer', async ({ playwright }) => {
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER, { 'Sec-Fetch-Site': 'cross-site' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(LOGIN_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('Sec-Fetch-Site: same-site (sibling subdomain) is rejected', async ({ playwright }) => {
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER, { 'Sec-Fetch-Site': 'same-site' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(LOGIN_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('Referer with explicit standard port is accepted (port ignored)', async ({ playwright }) => {
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), 'http://localhost:80' + credentials.url('/tm/login'));
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+});
+
+test.describe('proxy detection on: reverse-proxy headers (PikaPods/docker case, task 10-04)', () => {
+    let backup = null;
+    let enabled = false;
+
+    // the docker image sets TYPEMILL_PROXY_DETECTION=true; locally we enable
+    // the same via settings so X-Forwarded-* headers are honoured
+    const XFH = 'pod.example.com';
+    const PUBLIC_REFERER = 'https://' + XFH + credentials.url('/tm/login');
+    const HTTPS_REFERER = 'https://' + HOST + credentials.url('/tm/login');
+
+    const SKIP_REASON =
+        'proxy=true did not take effect — Apache workers may be caching ' +
+        'the old $settings array (MaxConnectionsPerChild=0). Restart Apache ' +
+        '(apache2ctl graceful) or run the spec after a fresh worker was spawned.';
+
+    test.beforeAll(async ({ playwright }) => {
+        backup = backupSettings();
+        setSetting('proxy', 'true');
+
+        // probe: with proxy detection loaded, X-Forwarded-Host rewrites the
+        // request host, so a referer on that host starts being accepted
+        for (let i = 0; i < 25; i++) {
+            const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+            try {
+                const res = await postForm(ctx, LOGIN_URL, loginForm(), PUBLIC_REFERER, { 'X-Forwarded-Host': XFH });
+                if (res.status() === 302 && res.headers().location === CONTENT_URL) {
+                    enabled = true;
+                    break;
+                }
+            } finally {
+                await ctx.dispose();
+            }
+        }
+        if (!enabled) {
+            test.info().annotations.push({ type: 'skip-reason', description: SKIP_REASON });
+        }
+    });
+
+    test.afterAll(() => {
+        try {
+            if (backup) restoreSettings(backup);
+        } finally {
+            backup = null;
+        }
+    });
+
+    test('X-Forwarded-Proto: https without X-Forwarded-Port + https Referer logs in (was rejected in 2.29.1)', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), HTTPS_REFERER, { 'X-Forwarded-Proto': 'https' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('X-Forwarded-Proto: https + X-Forwarded-Port: 443 + https Referer logs in', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), HTTPS_REFERER, { 'X-Forwarded-Proto': 'https', 'X-Forwarded-Port': '443' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('X-Forwarded-Host + X-Forwarded-Proto + public Referer logs in (normal PikaPods setup)', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), PUBLIC_REFERER, { 'X-Forwarded-Host': XFH, 'X-Forwarded-Proto': 'https' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('http Referer on the same host still works when the proxy forces https (scheme ignored)', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), SAME_ORIGIN_REFERER, { 'X-Forwarded-Proto': 'https' });
+            expect(res.status()).toBe(302);
+            expect(res.headers().location).toBe(CONTENT_URL);
+        } finally {
+            await ctx.dispose();
+        }
+    });
+
+    test('cross-origin Referer is still rejected with proxy headers on', async ({ playwright }) => {
+        test.skip(!enabled, SKIP_REASON);
+        const ctx = await playwright.request.newContext({ baseURL: BASE_URL });
+        try {
+            const res = await postForm(ctx, LOGIN_URL, loginForm(), CROSS_ORIGIN_REFERER, { 'X-Forwarded-Host': XFH, 'X-Forwarded-Proto': 'https' });
             expect(res.status()).toBe(302);
             expect(res.headers().location).toBe(LOGIN_URL);
         } finally {

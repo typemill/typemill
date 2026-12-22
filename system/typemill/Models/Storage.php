@@ -682,6 +682,24 @@ class Storage
 			# If the name doesn't exist or the timestamp is older, update the timer
 			$timers[$name] = $currentTime;
 
+			# prune entries expired beyond any throttle window (24h), so the file cannot grow
+			# without bound when keys are attacker-controlled (e.g. one entry per client IP)
+			$pruneThreshold = $currentTime - 86400;
+			foreach($timers as $timerName => $timerValue)
+			{
+				if(is_numeric($timerValue) && $timerValue <= $pruneThreshold)
+				{
+					unset($timers[$timerName]);
+				}
+			}
+
+			# cap the number of entries and drop the oldest ones (distributed-IP flood guard)
+			if(count($timers) > 10000)
+			{
+				asort($timers);
+				$timers = array_slice($timers, -10000, null, true);
+			}
+
 			# Update the YAML file with the new or updated timer
 			$this->updateYaml($location, $folder, $filename, $timers);
 
@@ -717,6 +735,19 @@ class Storage
 		return $filename;
 	}
 
+	/**
+	 * Checks if a name contains glob metacharacters. Such names must never
+	 * be interpolated into glob() patterns (same guard as in
+	 * deleteFileWithName()).
+	 *
+	 * @param string $name The name to check.
+	 * @return bool True if the name contains glob metacharacters.
+	 */
+	private function hasGlobMetacharacters($name)
+	{
+		return strpbrk($name, '*?[]{}') !== false;
+	}
+
 	public function publishImage($name, $noresize = false)
 	{
 		$pathinfo = pathinfo($name);
@@ -736,7 +767,13 @@ class Storage
 			return false;
 		}
 
-		$imagesInTmp = glob($this->tmpFolder . "*$imagename.*"); 
+		if($this->hasGlobMetacharacters($imagename) OR $this->hasGlobMetacharacters($extension))
+		{
+			$this->error = Translations::translate('The image name contains invalid characters') . '.';
+			return false;
+		}
+
+		$imagesInTmp = glob($this->tmpFolder . "*$imagename.*");
 		if(empty($imagesInTmp) OR !$imagesInTmp)
 		{
 			$this->error = Translations::translate('We did not find the image in the tmp-folder or could not read it') . '.';
@@ -746,6 +783,12 @@ class Storage
 		# case: image is not published yet and in tmp
 		foreach( $imagesInTmp as $imagepath)
 		{
+			# defense in depth: only move files that actually carry the requested name
+			if(stripos(basename($imagepath), $imagename . '.') === false)
+			{
+				continue;
+			}
+
 			$tmpimagename 		= explode("+", basename($imagepath));
 			$destinationfolder	= strtolower($tmpimagename[0]);
 			$filename 			= $tmpimagename[1];
@@ -813,6 +856,13 @@ class Storage
 		$extension 	= isset($pathinfo['extension']) ? strtolower($pathinfo['extension']) : false;
 		$imagename 	= isset($pathinfo['filename']) ? $pathinfo['filename'] : false;
 		$newpath 	= false;
+
+		if($this->hasGlobMetacharacters((string) $imagename) OR $this->hasGlobMetacharacters((string) $extension))
+		{
+			$this->error = Translations::translate('The image name contains invalid characters') . '.';
+
+			return false;
+		}
 
 		if($original)
 		{
@@ -980,6 +1030,13 @@ class Storage
 			return false;
 		}
 
+		if($this->hasGlobMetacharacters($name))
+		{
+			$this->error = Translations::translate('The image name contains invalid characters') . '.';
+
+			return false;
+		}
+
 		if(!file_exists($this->liveFolder . $name) OR !unlink($this->liveFolder . $name))
 		{
 			$this->error .= Translations::translate('We could not delete the live image.') . ' ';
@@ -996,6 +1053,12 @@ class Storage
 
 		foreach(glob($this->originalFolder . $pathinfo['filename'] . '\.*') as $image)
 		{
+			# defense in depth: only delete files that actually carry the requested name
+			if(pathinfo($image, PATHINFO_FILENAME) !== $pathinfo['filename'])
+			{
+				continue;
+			}
+
 			# you could check if extension is the same here
 			if(!unlink($image))
 			{
@@ -1005,6 +1068,12 @@ class Storage
 
 		foreach(glob($this->customFolder . $pathinfo['filename'] . '\-*.' . $pathinfo['extension']) as $image)
 		{
+			# defense in depth: only delete files that actually carry the requested name
+			if(strpos(basename($image), $pathinfo['filename'] . '-') !== 0)
+			{
+				continue;
+			}
+
 			# you could check if extension is the same here
 			if(!unlink($image))
 			{

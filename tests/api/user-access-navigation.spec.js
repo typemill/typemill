@@ -8,8 +8,11 @@
  * `hiderestrictedpageslive` toggle (the fixture deliberately leaves that
  * toggle off, which proves the "always filter" behaviour).
  *
- * Users with `content:read` (editor and above) are the deliberate bypass,
- * mirroring `Controller::publicApiIsAllowed`.
+ * Users with `content:read` (editor and above) see restricted entries in the
+ * navigation whenever the restriction flags are inactive (this fixture leaves
+ * `pageaccess` off). When `pageaccess` + `hiderestrictedpageslive` are on,
+ * they are filtered too — covered by page-restriction-bypass.spec.js
+ * (tasks/10-version-2-29-2/02, CWE-863 fix).
  *
  * Test users (all password `password`, `apiaccess: true` so HTTP Basic auth
  * works on the API):

@@ -383,7 +383,7 @@ fieldsetrecover:
     recovermessage:
       type: textarea
       label: 'Text before recover link in email message'
-      description: 'The recover-link will be active for 24 hours.'
+      description: 'The recover-link will be active for 1 hour.'
       maxlength: 2000
 fieldsetsecurity:
   type: fieldset

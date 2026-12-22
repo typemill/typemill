@@ -285,11 +285,16 @@ abstract class Controller
 
 		if($allowedrole)
 		{
-			if($userrole === $allowedrole || $this->c->get('acl')->inheritsRole($userrole, $allowedrole))
+			# administrator may read every page (same exception as in ControllerWebFrontend::checkRestrictions)
+			if(
+				$userrole === 'administrator'
+				|| $userrole === $allowedrole
+				|| $this->c->get('acl')->inheritsRole($userrole, $allowedrole)
+			)
 			{
 				return true;
 			}
-		
+
 			return false;
 		}
 
@@ -305,6 +310,53 @@ abstract class Controller
 		if(!$this->urlIsWithinFolderScope($username, $item->urlRelWoF ?? '/'))
 		{
 			return ['allowed' => false, 'reason' => 'restricted'];
+		}
+
+		# page-level restrictions apply to every role when pageaccess is enabled,
+		# including roles with content:read (parity with ControllerWebFrontend::checkRestrictions,
+		# which has no content:read shortcut). This must run before the content:read
+		# early return below, otherwise the checks are unreachable for author and above.
+		if(isset($this->settings['pageaccess']) && $this->settings['pageaccess'])
+		{
+			# if restricted pages are hidden from the live navigation, a page inside a
+			# restricted folder must also be blocked here: check the item and all
+			# ancestor folders for their own restriction flags (no inheritance, each
+			# restriction along the path must be satisfied). Same gate as the frontend.
+			if(
+				isset($this->settings['hiderestrictedpageslive']) && $this->settings['hiderestrictedpageslive']
+				&& isset($item->keyPathArray)
+			)
+			{
+				$navigation 		= new Navigation();
+				$navigation->setProject($this->settings, $item->urlRelWoF ?? '/', false);
+
+				$draftNavigation 	= $navigation->getFullDraftNavigation($this->c->get('urlinfo'), $this->settings['langattr']);
+
+				if($draftNavigation)
+				{
+					# the breadcrumb contains all ancestors and the item itself
+					$breadcrumb 	= $navigation->getBreadcrumb($draftNavigation, $item->keyPathArray);
+					$contextItems 	= $breadcrumb ? $breadcrumb : [$item];
+
+					foreach($contextItems as $contextItem)
+					{
+						$contextMeta = ['meta' => [
+							'allowedrole' 	=> $contextItem->allowedrole ?? null,
+							'alloweduser' 	=> $contextItem->alloweduser ?? null,
+						]];
+
+						if(!$this->contentIsAllowed($username, $userrole, $contextMeta))
+						{
+							return ['allowed' => false, 'reason' => 'restricted'];
+						}
+					}
+				}
+			}
+
+			if(!$this->contentIsAllowed($username, $userrole, $pagemeta))
+			{
+				return ['allowed' => false, 'reason' => 'restricted'];
+			}
 		}
 
 		if($this->userroleIsAllowed($userrole, 'content', 'read'))
@@ -323,42 +375,6 @@ abstract class Controller
 			}
 
 			return ['allowed' => false, 'reason' => 'unpublished'];
-		}
-
-		# if restricted pages are hidden from the live navigation, a page inside a
-		# restricted folder must also be blocked here: check the item and all
-		# ancestor folders for their own restriction flags (no inheritance, each
-		# restriction along the path must be satisfied).
-		if(
-			isset($this->settings['pageaccess']) && $this->settings['pageaccess']
-			&& isset($this->settings['hiderestrictedpageslive']) && $this->settings['hiderestrictedpageslive']
-			&& isset($item->keyPathArray)
-		)
-		{
-			$navigation 		= new Navigation();
-			$navigation->setProject($this->settings, $item->urlRelWoF ?? '/', false);
-
-			$draftNavigation 	= $navigation->getFullDraftNavigation($this->c->get('urlinfo'), $this->settings['langattr']);
-
-			if($draftNavigation)
-			{
-				# the breadcrumb contains all ancestors and the item itself
-				$breadcrumb 	= $navigation->getBreadcrumb($draftNavigation, $item->keyPathArray);
-				$contextItems 	= $breadcrumb ? $breadcrumb : [$item];
-
-				foreach($contextItems as $contextItem)
-				{
-					$contextMeta = ['meta' => [
-						'allowedrole' 	=> $contextItem->allowedrole ?? null,
-						'alloweduser' 	=> $contextItem->alloweduser ?? null,
-					]];
-
-					if(!$this->contentIsAllowed($username, $userrole, $contextMeta))
-					{
-						return ['allowed' => false, 'reason' => 'restricted'];
-					}
-				}
-			}
 		}
 
 		if($this->contentIsAllowed($username, $userrole, $pagemeta))

@@ -748,6 +748,13 @@ class Validation
 
 	public function articlePublish(array $params)
 	{
+		# the first line of the markdown is used as the page title and rendered in the theme,
+		# so it must not contain any html - not even hidden in code spans
+		if(isset($params['markdown']))
+		{
+			$params['titleline'] = strtok($params['markdown'], "\n");
+		}
+
 		$v = new Validator($params);
 
 		# special conditions for startpage
@@ -762,7 +769,12 @@ class Validation
 			$v->rule('regex', 'item_id', '/^[0-9.]+$/i');
 			$v->rule('markdownSecure', 'markdown');
 		}
-				
+
+		if(isset($params['titleline']))
+		{
+			$v->rule('noHTML', 'titleline')->message(' contains HTML');
+		}
+			
 		if($v->validate())
 		{
 			return true;
@@ -773,6 +785,13 @@ class Validation
 
 	public function articleUpdate(array $params)
 	{
+		# the first line of the markdown is used as the page title and rendered in the theme,
+		# so it must not contain any html - not even hidden in code spans
+		if(isset($params['markdown']))
+		{
+			$params['titleline'] = strtok($params['markdown'], "\n");
+		}
+
 		$v = new Validator($params);
 
 		$v->rule('required', 'url');
@@ -788,11 +807,12 @@ class Validation
 		{
 			$v->rule('required', 'markdown');
 			$v->rule('markdownSecure', 'markdown');
+			$v->rule('noHTML', 'titleline')->message(' contains HTML');
 		}
 		else
 		{
 			$v->rule('required', ['title', 'body']);
-			$v->rule('markdownSecure', 'title');
+			$v->rule('noHTML', 'title')->message(' contains HTML');
 			$v->rule('markdownSecure', 'body');
 		}
 		

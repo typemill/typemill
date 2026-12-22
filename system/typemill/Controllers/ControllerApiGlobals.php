@@ -100,8 +100,17 @@ class ControllerApiGlobals extends Controller
 			}
 
 			# always strip user/role-restricted pages from the public navigation, so their urls cannot be enumerated (C-01).
-			# roles with content:read may read every page anyway (same bypass as in publicApiIsAllowed)
-			if(!$this->userroleIsAllowed($userrole, 'content', 'read'))
+			# roles without content:read are always stripped (legacy behavior). roles with content:read are
+			# stripped as well when page restrictions are active and hidden from the live site —
+			# same gate as the frontend (ControllerWebFrontend), since publicApiIsAllowed now
+			# enforces those restrictions for them, too.
+			if(
+				!$this->userroleIsAllowed($userrole, 'content', 'read')
+				OR (
+					isset($this->settings['pageaccess']) && $this->settings['pageaccess']
+					&& isset($this->settings['hiderestrictedpageslive']) && $this->settings['hiderestrictedpageslive']
+				)
+			)
 			{
 				$restricted 	= [
 					'username' 	=> $username,

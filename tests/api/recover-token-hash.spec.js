@@ -30,6 +30,25 @@ const { backupSettings, restoreSettings, SETTINGS_DIR, SETTINGS_FILE, USERS_DIR 
 
 const BASE_URL = process.env.TYPEMILL_BASE_URL || 'http://localhost/';
 const NEW_PASSWORD = 'NewTestPassword123';
+const TIMER_FILE = path.join(require('../fixtures/instance').REPO_ROOT, 'cache', 'timer.yaml');
+
+// cache/ is setgid typemill but server-created files are umask 644, so the
+// test user cannot truncate them: unlink first, then recreate group-writable
+function writeTimerFile(yaml) {
+    fs.rmSync(TIMER_FILE, { force: true });
+    fs.writeFileSync(TIMER_FILE, yaml, { mode: 0o664 });
+}
+
+// cache/ is disposable: drop the rate-limit keys (task 10-01) so repeated
+// recovery requests in this spec are not throttled between tests
+function clearRateLimitTimers() {
+    if (!fs.existsSync(TIMER_FILE)) return;
+    const yaml = fs.readFileSync(TIMER_FILE, 'utf8')
+        .split('\n')
+        .filter((line) => !/^(recoverip_|recovermail_|resetip_)/.test(line))
+        .join('\n');
+    writeTimerFile(yaml);
+}
 
 function setSetting(yaml, key, value) {
     const re = new RegExp('^' + key + ':.*$', 'm');
@@ -189,6 +208,10 @@ test.describe('recovery token hash at rest (task 09-07)', () => {
     test.afterAll(async () => {
         restoreSettings(backup);
         await new Promise((r) => smtp.server.close(r));
+    });
+
+    test.beforeEach(() => {
+        clearRateLimitTimers();
     });
 
     test('issuing stores only sha256(token) and the stored value is not a usable token', async ({ playwright }) => {

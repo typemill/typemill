@@ -351,7 +351,8 @@ class Content
 			$markdown = $this->markdownTextToArray($markdown);
 		}
 
-		return trim($markdown[0], "# ");
+		# strip tags, so a title can never contain html (e.g. from content stored before validation was strict)
+		return strip_tags(trim($markdown[0], "# "));
 	}
 
 	public function getDescription(array $markdown)

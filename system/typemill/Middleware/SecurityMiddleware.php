@@ -180,67 +180,44 @@ class securityMiddleware implements MiddlewareInterface
 	}
 
 	/**
-	 * Checks that the referer points to the same origin as the request.
-	 * The configured fqdn is the canonical origin when set (scheme included),
-	 * otherwise the request's own host is used and the scheme is ignored,
-	 * so setups behind a reverse proxy keep working.
+	 * CSRF check that does not depend on proxy configuration.
+	 * Browsers tell us in Sec-Fetch-Site whether the request comes from the same
+	 * origin, and a page cannot forge that header. Only if it is missing (old
+	 * browsers, scripts), compare the host of the referer against the request
+	 * host, the Host header and the configured fqdn. Scheme and port are ignored
+	 * on purpose, because they are unreliable behind a reverse proxy.
 	 */
 	protected function isSameOriginReferer(string $referer, Request $request) :bool
 	{
-		$refererParts = parse_url($referer);
+		$fetchSite = strtolower(trim($request->getHeaderLine('Sec-Fetch-Site')));
 
-		if($refererParts === false OR !isset($refererParts['host']) OR $refererParts['host'] === '')
+		if($fetchSite !== '')
+		{
+			return in_array($fetchSite, ['same-origin', 'none'], true);
+		}
+
+		$refererHost = parse_url($referer, PHP_URL_HOST);
+
+		if(!is_string($refererHost) OR $refererHost === '')
 		{
 			return false;
 		}
 
-		if(isset($this->settings['fqdn']) && trim($this->settings['fqdn']) !== '')
-		{
-			$fqdn 		= trim($this->settings['fqdn']);
-			$fqdn 		= preg_match('#^https?://#i', $fqdn) ? $fqdn : 'https://' . $fqdn;
-			$expected 	= parse_url($fqdn);
+		$allowedHosts = [
+			$request->getUri()->getHost(),
+			parse_url('http://' . ($request->getServerParams()['HTTP_HOST'] ?? ''), PHP_URL_HOST)
+		];
 
-			if($expected === false OR !isset($expected['host']))
-			{
-				return false;
-			}
+		$fqdn = trim((string) ($this->settings['fqdn'] ?? ''));
 
-			# scheme can be compared because the fqdn defines the canonical one
-			if(
-				isset($expected['scheme'])
-				&& isset($refererParts['scheme'])
-				&& strtolower($expected['scheme']) !== strtolower($refererParts['scheme'])
-			)
-			{
-				return false;
-			}
-		}
-		else
+		if($fqdn !== '')
 		{
-			$expected = [
-				'host' 	=> $request->getUri()->getHost(),
-				'port' 	=> $request->getUri()->getPort()
-			];
+			$fqdn 			= preg_match('#^https?://#i', $fqdn) ? $fqdn : 'https://' . $fqdn;
+			$allowedHosts[] = parse_url($fqdn, PHP_URL_HOST);
 		}
 
-		if(strtolower($refererParts['host']) !== strtolower($expected['host']))
-		{
-			return false;
-		}
+		$allowedHosts = array_map('strtolower', array_filter($allowedHosts, 'is_string'));
 
-		# compare ports only when the expected origin defines one explicitly
-		if(isset($expected['port']) && $expected['port'] !== null)
-		{
-			$refererPort = isset($refererParts['port'])
-				? $refererParts['port']
-				: (isset($refererParts['scheme']) && strtolower($refererParts['scheme']) == 'http' ? 80 : 443);
-
-			if($refererPort !== $expected['port'])
-			{
-				return false;
-			}
-		}
-
-		return true;
+		return in_array(strtolower($refererHost), $allowedHosts, true);
 	}
 }

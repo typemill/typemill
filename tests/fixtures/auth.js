@@ -83,6 +83,29 @@ function createApiContext(playwright, opts = {}) {
     });
 }
 
+/**
+ * Build a Playwright `request` context with a session login (typemill-session
+ * cookie obtained through the web login form, which works for all test users
+ * regardless of their `apiaccess` flag). API calls on the returned context
+ * still need the `X-Session-Auth: true` header.
+ */
+async function sessionApiContext(playwright) {
+    const baseURL = process.env.TYPEMILL_BASE_URL || 'http://localhost/';
+    // SecurityMiddleware requires an ABSOLUTE same-origin Referer on form POSTs;
+    // API_PATH alone is relative ('/typemill/tm/login') and would be rejected.
+    const loginUrl = new URL(API_PATH, baseURL).toString();
+    const context = await playwright.request.newContext({ baseURL });
+    const response = await context.post(loginUrl, {
+        headers: { Referer: loginUrl },
+        form: { username: credentials.admin.username, password: credentials.admin.password },
+    });
+    if (new URL(response.url()).pathname.includes('/tm/login')) {
+        await context.dispose();
+        throw new Error(`session login failed for ${credentials.admin.username}`);
+    }
+    return context;
+}
+
 module.exports = {
     AUTH_DIR,
     ADMIN_STATE_FILE,
@@ -90,4 +113,5 @@ module.exports = {
     loginViaUi,
     persistStorageState,
     createApiContext,
+    sessionApiContext,
 };

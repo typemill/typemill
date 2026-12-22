@@ -330,7 +330,8 @@ class ControllerWebFrontend extends Controller
 
 
 		# EXTRACT THE ARTICLE TITLE/HEADLINE
-		$title 				= trim(array_shift($markdownArray), "# ");
+		# strip tags, so a title can never inject html into the theme (autoescape is off)
+		$title 				= strip_tags(trim(array_shift($markdownArray), "# "));
 
 
 		# TRANSFORM THE ARTICLE BODY TO HTML

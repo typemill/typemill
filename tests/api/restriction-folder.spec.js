@@ -13,12 +13,12 @@
  *   - The `navigation` endpoint surfaces only each item's own restriction
  *     flags (no inheritance cascade, no inheritedRestriction marker).
  *
- * Note: the public API has a deliberate bypass for users with
- * `content:read` (see `Controller::publicApiIsAllowed`); only visitors
- * without that permission see content restrictions enforced through the
- * API. The tests use the member-role `apitest` user precisely so the
- * restriction path is reached (its yaml has `apiaccess: true` but the
- * member role lacks `content:read`).
+ * Note: since the CWE-863 fix (tasks/10-version-2-29-2/02), page
+ * restrictions are enforced for every role when `pageaccess` is on —
+ * including roles with `content:read` (see `Controller::publicApiIsAllowed`
+ * and `tests/api/page-restriction-bypass.spec.js`). The member-role `apitest`
+ * user is still used here because the member role lacks `content:read`
+ * (its yaml has `apiaccess: true`).
  *
  * The live installation is mutated by the shared fixture
  * (`tests/fixtures/restrictionFixture.js`) and restored in `afterAll`.

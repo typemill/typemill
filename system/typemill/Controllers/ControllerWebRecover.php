@@ -8,6 +8,7 @@ use Slim\Routing\RouteContext;
 use Typemill\Models\User;
 use Typemill\Models\Validation;
 use Typemill\Models\Mail;
+use Typemill\Models\StorageWrapper;
 use Typemill\Static\Translations;
 use Typemill\Extensions\ParsedownExtension;
 
@@ -24,6 +25,34 @@ class ControllerWebRecover extends Controller
 			'authpagerightcontent'   => $this->settings['authpagerightcontent'] ?? '',
 			'authpagestacked'        => $this->settings['authpagestacked'] ?? false,
 		];
+	}
+
+	/**
+	 * Client IP for rate limiting: REMOTE_ADDR, upgraded to the first X-Forwarded-For
+	 * entry only when REMOTE_ADDR is a configured trusted proxy (same trust model as
+	 * the ProxyDetection middleware) -- otherwise the header is client-controlled
+	 */
+	protected function getClientIp(Request $request, array $settings): string
+	{
+		$serverParams 	= $request->getServerParams();
+		$ip 			= (isset($serverParams['REMOTE_ADDR']) && is_string($serverParams['REMOTE_ADDR'])) ? $serverParams['REMOTE_ADDR'] : '';
+
+		if($ip !== '')
+		{
+			$trustedProxies = (isset($settings['trustedproxies']) && !empty($settings['trustedproxies'])) ? array_map('trim', explode(',', $settings['trustedproxies'])) : [];
+
+			if(in_array($ip, $trustedProxies) && isset($serverParams['HTTP_X_FORWARDED_FOR']) && is_string($serverParams['HTTP_X_FORWARDED_FOR']))
+			{
+				$forwardedIp = trim(explode(',', $serverParams['HTTP_X_FORWARDED_FOR'])[0]);
+
+				if(filter_var($forwardedIp, FILTER_VALIDATE_IP))
+				{
+					$ip = $forwardedIp;
+				}
+			}
+		}
+
+		return $ip;
 	}
 
 	public function showRecoverForm(Request $request, Response $response)
@@ -57,6 +86,29 @@ class ControllerWebRecover extends Controller
 
 		$title 			= Translations::translate('Check your inbox');
 		$message 		= Translations::translate('Please check the inbox of your email account for more instructions.');
+
+		# throttle recovery requests per IP and per email: with the captcha disabled the
+		# captcha branch in SecurityMiddleware does not run, so this endpoint could
+		# otherwise be flooded with recovery mails and token rotations
+		$storage 			= new StorageWrapper('\Typemill\Models\Storage');
+		$clientIp 			= $this->getClientIp($request, $settings);
+
+		$ipThrottled 		= !$storage->timeoutIsOver('recoverip_' . hash('sha256', $clientIp), 60);
+		$mailThrottled 		= !$storage->timeoutIsOver('recovermail_' . hash('sha256', strtolower($params['email'])), 3600);
+
+		if($ipThrottled OR $mailThrottled)
+		{
+			if(isset($settings['securitylog']) && $settings['securitylog'])
+			{
+				\Typemill\Static\Helpers::addLogEntry('password recovery request throttled');
+			}
+
+			# identical generic response: no mail, no token rotation, no enumeration oracle
+			return $this->c->get('view')->render($response, '/auth/recoverconf.twig', array_merge([
+				'title' 	=> $title,
+				'message'	=> $message
+			], $this->getAuthPageSettings()));
+		}
 
 		$user 			= new User();
 		$requiredUser 	= $user->findUsersByEmail($params['email']);
@@ -221,7 +273,7 @@ class ControllerWebRecover extends Controller
 		}
 
 # here we should make the interval editable
-		$validDate 		= $recoverdate->add(new \DateInterval('P1D'));
+		$validDate 		= $recoverdate->add(new \DateInterval('PT1H'));
 
 		if($validDate <= $now)
 		{
@@ -250,6 +302,24 @@ class ControllerWebRecover extends Controller
         $params 		= $request->getParsedBody();
 		$settings 		= $this->c->get('settings');
 		$securitylog 	= ( isset($settings['securitylog']) && $settings['securitylog'] ) ? true : false;
+
+		# throttle reset attempts per IP (a valid token is still required below; this
+		# only slows down mass probing of the endpoint)
+		$storage 		= new StorageWrapper('\Typemill\Models\Storage');
+		$clientIp 		= $this->getClientIp($request, $settings);
+
+		if(!$storage->timeoutIsOver('resetip_' . hash('sha256', $clientIp), 60))
+		{
+			if($securitylog)
+			{
+				\Typemill\Static\Helpers::addLogEntry('password reset request throttled');
+			}
+
+			# same generic response as for an invalid link, so throttling is not an oracle
+			$this->c->get('flash')->addMessage('error', Translations::translate('You tried to open the password reset page but the link was invalid.'));
+
+			return $response->withHeader('Location', $this->routeParser->urlFor('auth.login'))->withStatus(302);
+		}
 
 		if(!isset($params['username']) OR !is_string($params['username']) OR !isset($params['recovertoken']) OR !is_string($params['recovertoken']))
 		{
@@ -347,7 +417,7 @@ class ControllerWebRecover extends Controller
 		}
 
 # here we should make the interval editable
-		$validDate 		= $recoverdate->add(new \DateInterval('P1D'));
+		$validDate 		= $recoverdate->add(new \DateInterval('PT1H'));
 
 		if($validDate <= $now)
 		{
